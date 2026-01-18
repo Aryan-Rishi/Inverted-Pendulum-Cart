@@ -29,24 +29,24 @@ class CartPendulumSystem:
   |   theta   |
   | theta_dot |
   """
-  def dxdt(self, t, x : np.ndarray, F : float = 0):
+  def dxdt(self, t, x : np.ndarray, F : float = 0, T : float = 0):
     sth = np.sin(x[2])
     cth = np.cos(x[2])
     det = (self.M+self.m)*(self.m*self.L**2) - (self.m*self.L*cth)**2
 
     return np.array([
       x[1],
-      (1/det) * (self.m*self.L**2*F + self.m**2*self.L**3*sth*x[3]**2 - self.m**2*self.L**2*self.g*cth*sth + self.m*self.L*self.c*cth*x[3]),
+      (1/det) * (self.m*self.L**2*F + self.m**2*self.L**3*sth*x[3]**2 - self.m**2*self.L**2*self.g*cth*sth + self.m*self.L*self.c*cth*x[3] - self.m*self.L*cth*T),
       x[3],
-      (1/det) * (-self.m*self.L*cth*F - self.m**2*self.L**2*cth*sth*x[3]**2 + (self.M+self.m)*self.m*self.g*self.L*sth - (self.m + self.M)*self.c*x[3])
+      (1/det) * (-self.m*self.L*cth*F - self.m**2*self.L**2*cth*sth*x[3]**2 + (self.M+self.m)*self.m*self.g*self.L*sth - (self.M+self.m)*self.c*x[3] + (self.M+self.m)*T)
     ])
   
   def init(self, state : np.ndarray | list[float | int] | None = None):
     self.state = np.array(state, dtype=float) if state and len(state) == 4 else np.zeros((4,))
     self._t = 0
 
-  def step(self, dt : float, F : float = 0):
-    self.state = odeint(self.dxdt,self.state, [self._t, self._t+dt], tfirst=True, args=(F,))[-1]
+  def step(self, dt : float, F : float = 0, T : float = 0):
+    self.state = odeint(self.dxdt,self.state, [self._t, self._t+dt], tfirst=True, args=(F,T,))[-1]
     self._t += dt
 
   def render(self, line_collection : list[Line2D] | None = None):
