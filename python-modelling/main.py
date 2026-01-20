@@ -9,9 +9,9 @@ from src.pend_system import CartPendulumSystem
 # Add system-controller to path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'system-controller')))
 
-# from lqr_controller import LQRController
+from lqr_controller import LQRController
 # from pid_controller import PIDController 
-from mpc_controller import MPCController
+# from mpc_controller import MPCController
 # from pole_placement_controller import PolePlacementController
 
 sim_timestep = 0.002
@@ -24,7 +24,7 @@ def step_sys_and_render(sys : CartPendulumSystem, render : list[Line2D]):
   
   # Initialise controller (Singleton or member would be better, but quick injection here)
   if not hasattr(step_sys_and_render, "controller"):
-      step_sys_and_render.controller = MPCController()
+      step_sys_and_render.controller = LQRController()
       
   n_controller_steps = int(render_timestep / sim_timestep)
   for _ in range(n_controller_steps):
