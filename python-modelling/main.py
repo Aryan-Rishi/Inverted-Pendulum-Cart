@@ -18,9 +18,14 @@ sim_timestep = 0.002
 render_timestep = 0.01
 starting_angle = 10 # Degrees
 
+
+# Global storage for control history
+control_history = []
+time_history = []
+current_sim_time = 0.0
+
 def step_sys_and_render(sys : CartPendulumSystem, render : list[Line2D]):
-  # This technically can skip steps if these don't divide perfectly, but that only affects the rendering desyncing slightly from "true" time,
-  # not the actual simulation
+  global current_sim_time
   
   # Initialise controller (Singleton or member would be better, but quick injection here)
   if not hasattr(step_sys_and_render, "controller"):
@@ -28,9 +33,13 @@ def step_sys_and_render(sys : CartPendulumSystem, render : list[Line2D]):
       
   n_controller_steps = int(render_timestep / sim_timestep)
   for _ in range(n_controller_steps):
-    # control_signal = 0 # Replace with logic to calculate control signal
     control_signal = step_sys_and_render.controller.update(sys.state, sim_timestep)
     sys.step(sim_timestep, control_signal)
+    
+    # Store history
+    control_history.append(control_signal)
+    time_history.append(current_sim_time)
+    current_sim_time += sim_timestep
 
   return sys.render(render)
 
@@ -53,4 +62,13 @@ if __name__ == "__main__":
   except Exception as e:
       print(f"❌ Failed to save animation: {e}")
   
-  # plt.show()
+  # Plot Control Signal
+  plt.figure(figsize=(10, 5))
+  plt.plot(time_history, control_history, label='Control Signal (u)')
+  plt.title("Control Signal over Time")
+  plt.xlabel("Time (s)")
+  plt.ylabel("Force (N)")
+  plt.grid(True)
+  plt.legend()
+  plt.savefig('control_signal.png')
+  print("✅ Control signal plot saved to control_signal.png")
