@@ -14,8 +14,10 @@ class CartPendulumSystem:
                pend_mass : float = 0.05, 
                pend_len : float = 0.7, 
                pend_damp : float = 0.005, 
-               sensor : MockSensor | None = None):
-    self.sensor = sensor if sensor else MockSensor(False, 0)
+               angle_sensor : MockSensor | None = None,
+               position_sensor : MockSensor | None = None):
+    self.angle_sensor = angle_sensor if angle_sensor else MockSensor(False)
+    self.position_sensor = position_sensor if position_sensor else MockSensor(False)
 
     self.M = cart_mass
     self.m = pend_mass
@@ -67,4 +69,4 @@ class CartPendulumSystem:
       return line_collection
   
   def get_sensor_state(self):
-    return self.sensor.get_reading(self.state[2])
+    return self.position_sensor.get_reading(self.state[0]), self.angle_sensor.get_reading(self.state[2])
