@@ -119,7 +119,7 @@ if __name__ == "__main__":
     print(f"Saving animation to simulation_{controller_name}.gif (this may take a moment)...")
     try:
       # Not sure why the extra factor of 1.5 is needed, but the animation is too fast otherwise
-      animation.save(f'simulation_{controller_name}.gif', writer=anim.PillowWriter(fps=int(1.0/1.5/render_timestep))) 
+      animation.save(f'outputs/simulation_{controller_name}.gif', writer=anim.PillowWriter(fps=int(1.0/1.5/render_timestep))) 
       print(f"✅ Animation saved to simulation_{controller_name}.gif")
     except Exception as e:
       print(f"❌ Failed to save animation: {e}")
@@ -132,7 +132,7 @@ if __name__ == "__main__":
   plt.ylabel("Force (N)")
   plt.grid(True)
   plt.legend()
-  plt.savefig(f'control_signal_{controller_name}.png')
+  plt.savefig(f'outputs/control_signal_{controller_name}.png')
   print(f"✅ Control signal plot saved to control_signal_{controller_name}.png")
 
   np_state_history = np.array(state_history)
@@ -152,5 +152,5 @@ if __name__ == "__main__":
   plt.xlabel("Time (s)")
   plt.grid(True)
   plt.legend()
-  plt.savefig(f'state_estimator_{controller_name}.png')
+  plt.savefig(f'outputs/state_estimator_{controller_name}.png')
   print(f"✅ State estimation plot saved to state_estimator_{controller_name}.png")

@@ -1,5 +1,4 @@
 .vscode/
 
-simulation.gif
-control_signal.png
-state_estimator.png
+outputs/*
+!outputs/.gitkeep
