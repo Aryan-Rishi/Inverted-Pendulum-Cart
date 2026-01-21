@@ -13,9 +13,9 @@ from src.disturbance_model import PendulumDisturbanceModel
 # Add system-controller to path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'system-controller')))
 
-from lqr_controller import LQRController as Controller
+# from lqr_controller import LQRController as Controller
 # from pid_controller import PIDController as Controller
-# from mpc_controller import MPCController as Controller
+from mpc_controller import MPCController as Controller
 # from pole_placement_controller import PolePlacementController as Controller
 
 # from state_estimator import BasicObserver as Observer
@@ -109,27 +109,31 @@ if __name__ == "__main__":
   animation = anim.FuncAnimation(fig, lambda x : step_sys_and_render(system, estimator, render, disturbance_model), 
                                  interval = render_timestep*1000, frames=frames, repeat=False, blit=True)
   
+  # Determine controller name for file saving
+  controller_name = Controller.__name__
+  print(f"Running simulation with: {controller_name}")
+  
   if realtime_disturbances or not save_to_file:
     plt.show()
   else:
-    print("Saving animation to simulation.gif (this may take a moment)...")
+    print(f"Saving animation to simulation_{controller_name}.gif (this may take a moment)...")
     try:
       # Not sure why the extra factor of 1.5 is needed, but the animation is too fast otherwise
-      animation.save('simulation.gif', writer=anim.PillowWriter(fps=int(1.0/1.5/render_timestep))) 
-      print("✅ Animation saved to simulation.gif")
+      animation.save(f'simulation_{controller_name}.gif', writer=anim.PillowWriter(fps=int(1.0/1.5/render_timestep))) 
+      print(f"✅ Animation saved to simulation_{controller_name}.gif")
     except Exception as e:
       print(f"❌ Failed to save animation: {e}")
   
   # Plot Control Signal
   plt.figure(figsize=(10, 5))
   plt.plot(time_history, control_history, label='Control Signal (u)')
-  plt.title("Control Signal over Time")
+  plt.title(f"Control Signal over Time ({controller_name})")
   plt.xlabel("Time (s)")
   plt.ylabel("Force (N)")
   plt.grid(True)
   plt.legend()
-  plt.savefig('control_signal.png')
-  print("✅ Control signal plot saved to control_signal.png")
+  plt.savefig(f'control_signal_{controller_name}.png')
+  print(f"✅ Control signal plot saved to control_signal_{controller_name}.png")
 
   np_state_history = np.array(state_history)
   plt.figure(figsize=(10, 5))
@@ -144,9 +148,9 @@ if __name__ == "__main__":
   plt.plot(time_history, np_state_history[:,1], '--')
   plt.plot(time_history, np_state_history[:,2], '--')
   plt.plot(time_history, np_state_history[:,3], '--')
-  plt.title("State estimation over time")
+  plt.title(f"State estimation over time ({controller_name})")
   plt.xlabel("Time (s)")
   plt.grid(True)
   plt.legend()
-  plt.savefig('state_estimator.png')
-  print("✅ State estimation plot saved to control_signal.png")
+  plt.savefig(f'state_estimator_{controller_name}.png')
+  print(f"✅ State estimation plot saved to state_estimator_{controller_name}.png")
