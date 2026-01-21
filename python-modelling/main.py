@@ -18,7 +18,8 @@ from lqr_controller import LQRController as Controller
 # from mpc_controller import MPCController as Controller
 # from pole_placement_controller import PolePlacementController as Controller
 
-from state_estimator import BasicObserver as Observer
+# from state_estimator import BasicObserver as Observer
+from state_estimator import ExtendedKalmanObserver as Observer
 
 sim_timestep = 0.002
 render_timestep = 0.04
@@ -32,7 +33,7 @@ disturbance_torque = 1 # Nm - applied to pendulum
 disturbance_force = 10 # N  - applied to cart
 disturbance_config = [
   {"t":0.01, "torque": 0, "force": 100},
-  {"t":5, "torque": -5, "force": 0},
+  {"t":5, "torque": -1, "force": 0},
 ]
 
 # Global storage for control history
@@ -54,9 +55,11 @@ def step_sys_and_render(system : CartPendulumSystem, estimator : Observer | None
     if estimator is None:
       state = system.state
     else:
-      estimator.update(system.get_sensor_state())
+      estimator.update(np.array(system.get_sensor_state()).T)
       state = estimator.state
     control_signal = step_sys_and_render.controller.update(state, sim_timestep) # type: ignore
+    if estimator is not None:
+      estimator.predict(np.array([control_signal,0])) # type: ignore
 
     # Disturbance impulse at pole
     if disturbance_model:
@@ -75,9 +78,20 @@ def step_sys_and_render(system : CartPendulumSystem, estimator : Observer | None
 
 
 if __name__ == "__main__":
-  system = CartPendulumSystem(pend_damp=0.01, angle_sensor = MockSensor(noise = False, resolution = 2*np.pi/1000)) # 1000CPR sensor
+  system = CartPendulumSystem(ts = sim_timestep, pend_damp=0.01, angle_sensor = MockSensor(noise = False, resolution = 2*np.pi/1000)) # 1000CPR sensor
   system.init([0,0,starting_angle / 180 * np.pi,0])
-  estimator = Observer([0,starting_angle / 180 * np.pi])
+
+  Q = np.array([
+    [1, 0, 0, 0],
+    [0, 1, 0, 0],
+    [0, 0, 1, 0],
+    [0, 0, 0, 1]
+  ])
+  R = np.array([
+    [5, 0],
+    [0, 1]
+  ])
+  estimator = Observer(system, sim_timestep, Q, R)
 
   fig, ax = plt.subplots(1,1)
   ax.set_aspect("equal")

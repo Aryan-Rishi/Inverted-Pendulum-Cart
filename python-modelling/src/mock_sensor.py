@@ -11,5 +11,5 @@ class MockSensor:
     noised_value = true_value if not self.noise else true_value + normal(0, self.magnitude)
 
     if self.resolution > 0:
-      return trunc(noised_value / self.resolution) * self.resolution
+      return float(trunc(noised_value / self.resolution) * self.resolution)
     else: return noised_value
