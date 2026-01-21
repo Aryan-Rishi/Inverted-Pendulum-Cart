@@ -99,4 +99,7 @@ class CartPendulumSystem:
     Xnext = self.dynamics(X,U,Ts)
     J_sym = ca.jacobian(Xnext, X)
 
-    return ca.Function('J', [X,U], [J_sym])
+    fnc = ca.Function('J', [X,U], [J_sym])
+    # fnc.generate('jacobian.c')
+
+    return fnc

@@ -25,20 +25,21 @@ sim_timestep = 0.002
 render_timestep = 0.04
 sim_time = 10
 
-starting_angle = 0 # Degrees
+starting_angle = 5 # Degrees
 realtime_disturbances = False
 save_to_file = True
 
 disturbance_torque = 1 # Nm - applied to pendulum
 disturbance_force = 10 # N  - applied to cart
 disturbance_config = [
-  {"t":0.01, "torque": 0, "force": 100},
-  {"t":5, "torque": -1, "force": 0},
+  # {"t":0.01, "torque": 0, "force": 100},
+  # {"t":5, "torque": -1, "force": 0},
 ]
 
 # Global storage for control history
 control_history = []
 state_history = []
+true_state_history = []
 time_history = []
 current_sim_time = 0.0
 
@@ -57,6 +58,11 @@ def step_sys_and_render(system : CartPendulumSystem, estimator : Observer | None
     else:
       estimator.update(np.array(system.get_sensor_state()).T)
       state = estimator.state
+      
+    # Store state history
+    state_history.append(state)
+    true_state_history.append(system.state)
+
     control_signal = step_sys_and_render.controller.update(state, sim_timestep) # type: ignore
     if estimator is not None:
       estimator.predict(np.array([control_signal,0])) # type: ignore
@@ -70,7 +76,6 @@ def step_sys_and_render(system : CartPendulumSystem, estimator : Observer | None
     
     # Store history
     control_history.append(control_signal)
-    state_history.append(state)
     time_history.append(current_sim_time)
     current_sim_time += sim_timestep
 
@@ -83,13 +88,13 @@ if __name__ == "__main__":
 
   Q = np.array([
     [1, 0, 0, 0],
-    [0, 1, 0, 0],
+    [0, 0.4, 0, 0],
     [0, 0, 1, 0],
-    [0, 0, 0, 1]
+    [0, 0, 5, 2]
   ])
   R = np.array([
-    [5, 0],
-    [0, 1]
+    [2, 0],
+    [0, 0.1]
   ])
   estimator = Observer(system, sim_timestep, Q, R)
 
@@ -133,6 +138,12 @@ if __name__ == "__main__":
   plt.plot(time_history, np_state_history[:,1], label='x_dot')
   plt.plot(time_history, np_state_history[:,2], label='theta')
   plt.plot(time_history, np_state_history[:,3], label='theta_dot')
+  
+  np_state_history = np.array(true_state_history)
+  plt.plot(time_history, np_state_history[:,0], '--')
+  plt.plot(time_history, np_state_history[:,1], '--')
+  plt.plot(time_history, np_state_history[:,2], '--')
+  plt.plot(time_history, np_state_history[:,3], '--')
   plt.title("State estimation over time")
   plt.xlabel("Time (s)")
   plt.grid(True)
