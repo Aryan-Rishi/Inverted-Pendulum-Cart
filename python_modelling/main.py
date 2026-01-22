@@ -15,10 +15,10 @@ from src.disturbance_model import PendulumDisturbanceModel
 import config
 
 # Add system_controller to path
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'system_controller')))
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 # from state_estimator import BasicObserver as Observer
-from state_estimator import ExtendedKalmanObserver as Observer
+from system_controller.state_estimator import ExtendedKalmanObserver as Observer
 
 save_to_file = True
 
@@ -95,13 +95,13 @@ if __name__ == "__main__":
   
   # Only import the controller we actually need
   if args.controller == 'LQR':
-    from lqr_controller import LQRController as Controller
+    from system_controller.lqr_controller import LQRController as Controller
   elif args.controller == 'PID':
-    from pid_controller import PIDController as Controller
+    from system_controller.pid_controller import PIDController as Controller
   elif args.controller == 'MPC':
-    from mpc_controller import MPCController as Controller
+    from system_controller.mpc_controller import MPCController as Controller
   elif args.controller == 'pole_placement':
-    from pole_placement_controller import PolePlacementController as Controller
+    from system_controller.pole_placement_controller import PolePlacementController as Controller
   else:
     raise Exception("Invalid controller specified")
 
