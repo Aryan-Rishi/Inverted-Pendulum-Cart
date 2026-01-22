@@ -14,8 +14,8 @@ from src.disturbance_model import PendulumDisturbanceModel
 
 import config
 
-# Add system-controller to path
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'system-controller')))
+# Add system_controller to path
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'system_controller')))
 
 # from state_estimator import BasicObserver as Observer
 from state_estimator import ExtendedKalmanObserver as Observer
