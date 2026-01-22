@@ -1,6 +1,7 @@
 import sys
 import os
 import argparse
+from copy import copy
 from typing import get_args
 
 import matplotlib.pyplot as plt
@@ -14,11 +15,11 @@ from src.disturbance_model import PendulumDisturbanceModel
 
 import config
 
-# Add system-controller to path
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'system-controller')))
+# Add system_controller to path
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 # from state_estimator import BasicObserver as Observer
-from state_estimator import ExtendedKalmanObserver as Observer
+from system_controller.state_estimator import ExtendedKalmanObserver as Observer
 
 save_to_file = True
 
@@ -31,27 +32,25 @@ time_history = []
 current_sim_time = 0.0
 
 
-def step_sys_and_render(system : CartPendulumSystem, estimator : Observer | None, render : list[Line2D], disturbance_model : PendulumDisturbanceModel | None):
+def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | None, render : list[Line2D], 
+                        disturbance_model : PendulumDisturbanceModel | None, target_postion : float):
   global current_sim_time, control_history, time_history
-  
-  # Initialise controller (Singleton or member would be better, but quick injection here)
-  if not hasattr(step_sys_and_render, "controller"):
-      step_sys_and_render.controller = Controller() # type: ignore
       
   n_controller_steps = int(config.render_timestep / config.sim_timestep)
   for _ in range(n_controller_steps):
     if estimator is None:
-      state = system.state
+      state = copy(system.state)
     else:
       estimator.update(np.array(system.get_sensor_state()).T)
       state = estimator.state
       
+    state[0] -= target_postion
     # Store state history
     state_history.append(state)
     true_state_history.append(system.state)
     sensor_state_history.append([*system.get_sensor_state()])
 
-    control_signal = step_sys_and_render.controller.update(state, config.sim_timestep) # type: ignore
+    control_signal = controller.update(state, config.sim_timestep)
     if estimator is not None:
       estimator.predict(np.array([control_signal,0])) # type: ignore
 
@@ -94,19 +93,19 @@ if __name__ == "__main__":
   
   # Only import the controller we actually need
   if args.controller == 'LQR':
-    from lqr_controller import LQRController as Controller
+    from system_controller.lqr_controller import LQRController as Controller
   elif args.controller == 'PID':
-    from pid_controller import PIDController as Controller
+    from system_controller.pid_controller import PIDController as Controller
   elif args.controller == 'MPC':
-    from mpc_controller import MPCController as Controller
+    from system_controller.mpc_controller import MPCController as Controller
   elif args.controller == 'pole_placement':
-    from pole_placement_controller import PolePlacementController as Controller
+    from system_controller.pole_placement_controller import PolePlacementController as Controller
   else:
     raise Exception("Invalid controller specified")
 
   mission = config.missions[args.mission]
 
-  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/1000)) # 1000CPR sensor
+  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000)) # 1000CPR sensor
   system.init([0,0,mission.starting_angle / 180 * np.pi,0])
 
   # Q = np.array([
@@ -126,10 +125,11 @@ if __name__ == "__main__":
   R = np.array([[1.00000000e+00, 0.00000000e+00],
                 [0.00000000e+00, 3.28986813e-06]])
   estimator = Observer(system, config.sim_timestep, Q, R)
+  controller = Controller()
 
   fig, ax = plt.subplots(1,1)
   ax.set_aspect("equal")
-  ax.set_xlim(-0.5,0.5); ax.set_ylim(-0.1,1)
+  ax.set_xlim(-0.5,2.5); ax.set_ylim(-0.1,1)
 
   render = system.render() # Initialise render object
   disturbance_model = PendulumDisturbanceModel(config.input_disturbance_torque, config.input_disturbance_force, 
@@ -137,7 +137,7 @@ if __name__ == "__main__":
                                                disturbances=mission.disturbances)
 
   frames = int(config.sim_time/config.render_timestep)
-  animation = anim.FuncAnimation(fig, lambda x : step_sys_and_render(system, estimator, render, disturbance_model), 
+  animation = anim.FuncAnimation(fig, lambda x : step_sys_and_render(system, controller, estimator, render, disturbance_model, mission.target_position), 
                                  interval = config.render_timestep*1000, frames=frames, repeat=False, blit=True)
   
   # Determine controller name for file saving
