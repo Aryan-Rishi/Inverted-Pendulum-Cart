@@ -44,6 +44,7 @@ class ExtendedKalmanObserver():
   def update(self, measurement: np.ndarray, return_innovation: bool = False):
     # Innovation
     innovation = measurement - self.system.H @ self._state # Take only the measurable components of the state
+    # Covariance
     S = self.system.H @ self.covariance @ self.system.H.T + self.Rk
 
     # Kalman gain

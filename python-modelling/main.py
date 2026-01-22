@@ -20,7 +20,6 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 's
 # from state_estimator import BasicObserver as Observer
 from state_estimator import ExtendedKalmanObserver as Observer
 
-realtime_disturbances = False
 save_to_file = True
 
 # Global storage for control history
@@ -134,8 +133,8 @@ if __name__ == "__main__":
 
   render = system.render() # Initialise render object
   disturbance_model = PendulumDisturbanceModel(config.input_disturbance_torque, config.input_disturbance_force, 
-                                               real_time=mission.disturbances == 'input', 
-                                               disturbances=mission.disturbances if isinstance(mission.disturbances,list) else None)
+                                               real_time=config.real_time, 
+                                               disturbances=mission.disturbances)
 
   frames = int(config.sim_time/config.render_timestep)
   animation = anim.FuncAnimation(fig, lambda x : step_sys_and_render(system, estimator, render, disturbance_model), 
@@ -145,7 +144,7 @@ if __name__ == "__main__":
   controller_name = Controller.__name__
   print(f"Running simulation with: {controller_name}")
   
-  if realtime_disturbances or not save_to_file:
+  if config.real_time:
     plt.show()
   else:
     print(f"Saving animation to simulation_{controller_name}.gif (this may take a moment)...")

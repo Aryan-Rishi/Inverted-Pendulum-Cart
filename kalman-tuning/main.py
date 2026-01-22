@@ -37,9 +37,14 @@ x0 = np.log([
     1e-4   # pendulum angular velocity
 ])
 
+
 def to_qr(x):
     q = np.exp(x)              # enforce positivity
+
+    Q_min = np.diag([1e-6, 1e-6, 1e-6, 1e-4])
     Q = np.diag(q)
+    Q = np.maximum(Q, Q_min)
+
     R = R_fixed
     return Q, R
 
@@ -70,6 +75,7 @@ def optim_fnc(x: np.ndarray):
 
     return log_likelihood
 
+print("Running tuning process")
 res = minimize(
     optim_fnc,
     x0,
