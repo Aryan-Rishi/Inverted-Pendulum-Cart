@@ -3,6 +3,7 @@ import os
 import argparse
 from copy import copy
 from typing import get_args
+import time
 
 import matplotlib.pyplot as plt
 import matplotlib.animation as anim
@@ -31,6 +32,8 @@ sensor_state_history = []
 time_history = []
 current_sim_time = 0.0
 
+controller_update_times = []
+
 
 def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | None, render : list[Line2D], 
                         disturbance_model : PendulumDisturbanceModel | None, target_postion : float):
@@ -50,7 +53,9 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
     true_state_history.append(system.state)
     sensor_state_history.append([*system.get_sensor_state()])
 
+    start_time = time.time_ns()
     control_signal = controller.update(state, config.sim_timestep)
+    controller_update_times.append(time.time_ns() - start_time)
     if estimator is not None:
       estimator.predict(np.array([control_signal,0])) # type: ignore
 
@@ -185,5 +190,7 @@ if __name__ == "__main__":
 
   plt.savefig(f'outputs/behaviour_{controller_name}.png')
   print(f"✅ Behaviour plot saved to behaviour_{controller_name}.png")
+
+  print(f"{controller_name}: Average controller timestep: {np.mean(controller_update_times)}ns")
 
   plt.show()

@@ -1,6 +1,6 @@
 from typing import Literal
 
-sim_time = 100
+sim_time = 20
 real_time : bool = True
 
 input_disturbance_torque = 3 # Nm - applied to pendulum

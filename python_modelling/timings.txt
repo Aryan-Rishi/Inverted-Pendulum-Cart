@@ -1,0 +1,4 @@
+LQRController: Average controller timestep: 21495.58648111332ns
+PIDController: Average controller timestep: 4832.236580516898ns
+MPCController: Average controller timestep: 14319862.276341949ns
+PolePlacementController: Average controller timestep: 21774.681908548708ns
