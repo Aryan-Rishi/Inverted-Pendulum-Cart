@@ -1,12 +1,11 @@
 import sys
 import os
-sys.path.extend([os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'system-controller')),
-                 os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'python-modelling'))])
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from state_estimator import ExtendedKalmanObserver
-from src.pend_system import CartPendulumSystem
-from src.mock_sensor import MockSensor
-from lqr_controller import LQRController
+from system_controller.state_estimator import ExtendedKalmanObserver
+from python_modelling.src.pend_system import CartPendulumSystem
+from python_modelling.src.mock_sensor import MockSensor
+from system_controller.lqr_controller import LQRController
 
 import numpy as np
 from scipy.optimize import minimize
