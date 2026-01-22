@@ -20,46 +20,60 @@ system = CartPendulumSystem(ts = sim_timestep, pend_damp=0.01, angle_sensor = Mo
 system.init([0,0,starting_angle / 180 * np.pi,0])
 controller = LQRController()
 
-Q0 = np.array([
-  [1, 0, 0, 0],
-  [0, 1, 0, 0],
-  [0, 0, 1, 0],
-  [0, 0, 0, 1]
+encoder_resolution = 2*np.pi / 1000
+encoder_variance = encoder_resolution**2 / 12
+
+R_fixed = np.array([
+    [1, 0], # Replace with wheel encoder variance + some noise due to slip
+    [0, encoder_variance]
 ])
-R0 = np.array([
-  [1, 0],
-  [0,   1]
+
+
+# Initial guess for process noise (log-space)
+x0 = np.log([
+    1e-6,  # cart position
+    1e-6,  # cart velocity
+    1e-4,  # pendulum angle
+    1e-4   # pendulum angular velocity
 ])
-x0 = np.hstack([Q0.reshape((-1,)), R0.reshape((-1,))])
+
 def to_qr(x):
-  Q = x[:16].reshape((4,4))
-  R = x[16:].reshape((2,2))
-  return Q,R
+    q = np.exp(x)              # enforce positivity
+    Q = np.diag(q)
+    R = R_fixed
+    return Q, R
 
+def optim_fnc(x: np.ndarray):
+    Q, R = to_qr(x)
+    observer = ExtendedKalmanObserver(system, sim_timestep, Q, R)
 
-def optim_fnc(x : np.ndarray):
-  Q,R = to_qr(x)
-  observer = ExtendedKalmanObserver(system, sim_timestep, Q, R)
+    log_likelihood = 0.0
 
-  state_history = []
-  true_state_history = []
-  for _ in range(n_controller_steps):
-    observer.update(np.array(system.get_sensor_state()).T)
-    state = observer.state
-      
-    # Store state history
-    state_history.append(state)
-    true_state_history.append(system.state)
+    for k in range(n_controller_steps):
+        y = np.array(system.get_sensor_state()).T
 
-    control_signal = controller.update(state, sim_timestep)
-    observer.predict(np.array([control_signal,0])) # type: ignore
+        # YOU NEED innovation & covariance from the EKF
+        nu, S = observer.update(y, return_innovation=True)
+        if nu is None or S is None:
+            raise Exception("Invalid returns")
 
-    # Disturbance impulse at pole
-    system.step(sim_timestep, control_signal)
-  error = np.array(true_state_history) - np.array(state_history)
-  mse = (error**2).mean()
-  
-  return mse
+        if k > 200:  # skip transient
+            log_likelihood += (
+                np.log(np.linalg.det(S)) +
+                nu.T @ np.linalg.inv(S) @ nu
+            )
 
-res = minimize(optim_fnc, x0, options={'disp':True}, method="Nelder-Mead")
+        state = observer.state
+        control_signal = controller.update(state, sim_timestep)
+        observer.predict(np.array([control_signal, 0]))
+        system.step(sim_timestep, control_signal)
+
+    return log_likelihood
+
+res = minimize(
+    optim_fnc,
+    x0,
+    method="Powell",
+    options={"disp": True, "maxiter": 200}
+)
 print(to_qr(res.x),sep="\n")
