@@ -20,7 +20,6 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 's
 # from state_estimator import BasicObserver as Observer
 from state_estimator import ExtendedKalmanObserver as Observer
 
-realtime_disturbances = False
 save_to_file = True
 
 # Global storage for control history
@@ -88,9 +87,9 @@ if __name__ == "__main__":
   )
 
   args = parser.parse_args()
-  if args.mode == None:
+  if args.mission == None:
     default = list(config.missions.keys())[0]
-    args.mode = default
+    args.mission = default
     print(f"No mission specified - defaulting to {default}")
   
   # Only import the controller we actually need
@@ -105,21 +104,27 @@ if __name__ == "__main__":
   else:
     raise Exception("Invalid controller specified")
 
-  mission = config.missions[args.mode]
+  mission = config.missions[args.mission]
 
   system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/1000)) # 1000CPR sensor
   system.init([0,0,mission.starting_angle / 180 * np.pi,0])
 
-  Q = np.array([
-    [1, 0,   0,   0],
-    [0, 0.4, 0,   0],
-    [0, 0,   1e-6, 0],
-    [0, 0,   0,   0.2]
-  ])
-  R = np.array([
-    [0.1, 0],
-    [0,   5e3]
-  ])
+  # Q = np.array([
+  #   [1, 0,   0,   0],
+  #   [0, 0.4, 0,   0],
+  #   [0, 0,   1e-6, 0],
+  #   [0, 0,   0,   0.2]
+  # ])
+  # R = np.array([
+  #   [0.1, 0],
+  #   [0,   5e3]
+  # ])
+  Q = np.array([[9.48764727e-06, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
+                [0.00000000e+00, 3.67835076e-10, 0.00000000e+00, 0.00000000e+00],
+                [0.00000000e+00, 0.00000000e+00, 6.76380213e-08, 0.00000000e+00],
+                [0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 5.95601388e-06]])
+  R = np.array([[1.00000000e+00, 0.00000000e+00],
+                [0.00000000e+00, 3.28986813e-06]])
   estimator = Observer(system, config.sim_timestep, Q, R)
 
   fig, ax = plt.subplots(1,1)
@@ -128,8 +133,8 @@ if __name__ == "__main__":
 
   render = system.render() # Initialise render object
   disturbance_model = PendulumDisturbanceModel(config.input_disturbance_torque, config.input_disturbance_force, 
-                                               real_time=mission.disturbances == 'input', 
-                                               disturbances=mission.disturbances if isinstance(mission.disturbances,list) else None)
+                                               real_time=config.real_time, 
+                                               disturbances=mission.disturbances)
 
   frames = int(config.sim_time/config.render_timestep)
   animation = anim.FuncAnimation(fig, lambda x : step_sys_and_render(system, estimator, render, disturbance_model), 
@@ -139,7 +144,7 @@ if __name__ == "__main__":
   controller_name = Controller.__name__
   print(f"Running simulation with: {controller_name}")
   
-  if realtime_disturbances or not save_to_file:
+  if config.real_time:
     plt.show()
   else:
     print(f"Saving animation to simulation_{controller_name}.gif (this may take a moment)...")
