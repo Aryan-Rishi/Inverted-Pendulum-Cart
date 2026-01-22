@@ -31,7 +31,8 @@ time_history = []
 current_sim_time = 0.0
 
 
-def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | None, render : list[Line2D], disturbance_model : PendulumDisturbanceModel | None):
+def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | None, render : list[Line2D], 
+                        disturbance_model : PendulumDisturbanceModel | None, target_postion : float):
   global current_sim_time, control_history, time_history
       
   n_controller_steps = int(config.render_timestep / config.sim_timestep)
@@ -42,7 +43,7 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
       estimator.update(np.array(system.get_sensor_state()).T)
       state = estimator.state
       
-    state[0] -= mission.target_position
+    state[0] -= target_postion
     # Store state history
     state_history.append(state)
     true_state_history.append(system.state)
@@ -135,7 +136,7 @@ if __name__ == "__main__":
                                                disturbances=mission.disturbances)
 
   frames = int(config.sim_time/config.render_timestep)
-  animation = anim.FuncAnimation(fig, lambda x : step_sys_and_render(system, controller, estimator, render, disturbance_model), 
+  animation = anim.FuncAnimation(fig, lambda x : step_sys_and_render(system, controller, estimator, render, disturbance_model, mission.target_position), 
                                  interval = config.render_timestep*1000, frames=frames, repeat=False, blit=True)
   
   # Determine controller name for file saving
