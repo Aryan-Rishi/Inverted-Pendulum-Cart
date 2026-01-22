@@ -46,6 +46,7 @@ def step_sys_and_render(system : CartPendulumSystem, estimator : Observer | None
       estimator.update(np.array(system.get_sensor_state()).T)
       state = estimator.state
       
+    state[0] -= mission.target_position
     # Store state history
     state_history.append(state)
     true_state_history.append(system.state)
@@ -106,7 +107,7 @@ if __name__ == "__main__":
 
   mission = config.missions[args.mission]
 
-  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/1000)) # 1000CPR sensor
+  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000)) # 1000CPR sensor
   system.init([0,0,mission.starting_angle / 180 * np.pi,0])
 
   # Q = np.array([
@@ -129,7 +130,7 @@ if __name__ == "__main__":
 
   fig, ax = plt.subplots(1,1)
   ax.set_aspect("equal")
-  ax.set_xlim(-0.5,0.5); ax.set_ylim(-0.1,1)
+  ax.set_xlim(-0.5,2.5); ax.set_ylim(-0.1,1)
 
   render = system.render() # Initialise render object
   disturbance_model = PendulumDisturbanceModel(config.input_disturbance_torque, config.input_disturbance_force, 
