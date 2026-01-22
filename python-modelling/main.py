@@ -88,9 +88,9 @@ if __name__ == "__main__":
   )
 
   args = parser.parse_args()
-  if args.mode == None:
+  if args.mission == None:
     default = list(config.missions.keys())[0]
-    args.mode = default
+    args.mission = default
     print(f"No mission specified - defaulting to {default}")
   
   # Only import the controller we actually need
@@ -105,21 +105,27 @@ if __name__ == "__main__":
   else:
     raise Exception("Invalid controller specified")
 
-  mission = config.missions[args.mode]
+  mission = config.missions[args.mission]
 
   system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/1000)) # 1000CPR sensor
   system.init([0,0,mission.starting_angle / 180 * np.pi,0])
 
-  Q = np.array([
-    [1, 0,   0,   0],
-    [0, 0.4, 0,   0],
-    [0, 0,   1e-6, 0],
-    [0, 0,   0,   0.2]
-  ])
-  R = np.array([
-    [0.1, 0],
-    [0,   5e3]
-  ])
+  # Q = np.array([
+  #   [1, 0,   0,   0],
+  #   [0, 0.4, 0,   0],
+  #   [0, 0,   1e-6, 0],
+  #   [0, 0,   0,   0.2]
+  # ])
+  # R = np.array([
+  #   [0.1, 0],
+  #   [0,   5e3]
+  # ])
+  Q = np.array([[ 1.00378166e+00,  1.04020123e-05,  1.44021270e-05, -9.57927693e-06],
+                [ 1.85466546e-05,  4.01487710e-01, -6.19167671e-06, -2.28716107e-06],
+                [-1.58700825e-05,  1.42158447e-04,  1.00374155e-06, -4.96452860e-06],
+                [ 1.69067844e-05,  1.91210907e-05,  1.81072061e-05, 1.97816288e-01]])
+  R = np.array([[ 1.00227585e-01, -1.73766802e-05],
+                [ 1.85261875e-05,  5.01814795e+03]])
   estimator = Observer(system, config.sim_timestep, Q, R)
 
   fig, ax = plt.subplots(1,1)
