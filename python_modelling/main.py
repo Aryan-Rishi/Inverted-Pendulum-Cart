@@ -31,12 +31,8 @@ time_history = []
 current_sim_time = 0.0
 
 
-def step_sys_and_render(system : CartPendulumSystem, estimator : Observer | None, render : list[Line2D], disturbance_model : PendulumDisturbanceModel | None):
+def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | None, render : list[Line2D], disturbance_model : PendulumDisturbanceModel | None):
   global current_sim_time, control_history, time_history
-  
-  # Initialise controller (Singleton or member would be better, but quick injection here)
-  if not hasattr(step_sys_and_render, "controller"):
-      step_sys_and_render.controller = Controller() # type: ignore
       
   n_controller_steps = int(config.render_timestep / config.sim_timestep)
   for _ in range(n_controller_steps):
@@ -52,7 +48,7 @@ def step_sys_and_render(system : CartPendulumSystem, estimator : Observer | None
     true_state_history.append(system.state)
     sensor_state_history.append([*system.get_sensor_state()])
 
-    control_signal = step_sys_and_render.controller.update(state, config.sim_timestep) # type: ignore
+    control_signal = controller.update(state, config.sim_timestep)
     if estimator is not None:
       estimator.predict(np.array([control_signal,0])) # type: ignore
 
@@ -127,6 +123,7 @@ if __name__ == "__main__":
   R = np.array([[1.00000000e+00, 0.00000000e+00],
                 [0.00000000e+00, 3.28986813e-06]])
   estimator = Observer(system, config.sim_timestep, Q, R)
+  controller = Controller()
 
   fig, ax = plt.subplots(1,1)
   ax.set_aspect("equal")
@@ -138,7 +135,7 @@ if __name__ == "__main__":
                                                disturbances=mission.disturbances)
 
   frames = int(config.sim_time/config.render_timestep)
-  animation = anim.FuncAnimation(fig, lambda x : step_sys_and_render(system, estimator, render, disturbance_model), 
+  animation = anim.FuncAnimation(fig, lambda x : step_sys_and_render(system, controller, estimator, render, disturbance_model), 
                                  interval = config.render_timestep*1000, frames=frames, repeat=False, blit=True)
   
   # Determine controller name for file saving
