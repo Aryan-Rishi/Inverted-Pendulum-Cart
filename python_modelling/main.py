@@ -1,6 +1,7 @@
 import sys
 import os
 import argparse
+from copy import copy
 from typing import get_args
 
 import matplotlib.pyplot as plt
@@ -38,7 +39,7 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
   n_controller_steps = int(config.render_timestep / config.sim_timestep)
   for _ in range(n_controller_steps):
     if estimator is None:
-      state = system.state
+      state = copy(system.state)
     else:
       estimator.update(np.array(system.get_sensor_state()).T)
       state = estimator.state
