@@ -1,6 +1,6 @@
 from typing import Literal
 
-sim_time = 100
+sim_time = 10
 real_time : bool = True
 
 input_disturbance_torque = 3 # Nm - applied to pendulum
@@ -17,7 +17,7 @@ missions : dict[str, Mission] = {
       {"t":0.01, "torque": 0, "force": 100},
       {"t":5, "torque": -1, "force": 0},
     ]),
-  'B': Mission(10, target_position=0, disturbances=None),
+  'B': Mission(5, target_position=0, disturbances=None),
   'C': Mission(0, target_position=2, disturbances=None)
 }
 
