@@ -14,3 +14,14 @@ The function takes two arguments, outlined below:
 conda activate sys-eng
 python main.py -c <controller> -m <mission>
 ```
+
+## Missions
+
+Mission A:
+- Uses real-time inputs or pre-defined disturbance sequences to assess disturbance rejection on the cart and pendulum.
+
+Mission B:
+- Uses a defined starting angle to assess the controllers ability to start from a non-equilibrium release point.
+
+Mission C:
+- Defines a non-zero target position for the cart to traverse to, while maintaining the stability requirement.

@@ -23,11 +23,11 @@ Instructions for running the individal elements are in the `dynamic_visualiser/`
 These were rendered from `python_modelling/main.py`
 
 ### Mission A (disturbance sequence)
-![Mission A](results/mission_A_LQRController.gif)
+![Mission A](animations/mission_A_LQRController.gif)
 
 ### Mission B
 Starting from a 15 degree angle
-![Mission A](results/mission_B_15_LQRController.gif)
+![Mission A](animations/mission_B_15_LQRController.gif)
 
 ### Mission C
-![Mission A](results/mission_C_LQRController.gif)
+![Mission A](animations/mission_C_LQRController.gif)
