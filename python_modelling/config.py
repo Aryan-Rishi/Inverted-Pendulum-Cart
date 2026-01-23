@@ -1,7 +1,7 @@
 from typing import Literal
 
 sim_time = 10
-real_time : bool = False
+real_time : bool = True
 
 input_disturbance_torque = 3 # Nm - applied to pendulum
 input_disturbance_force = 10 # N  - applied to cart

@@ -26,7 +26,7 @@ Choose between different control algorithms:
 - **Pole Placement** - Pole Placement Controller
 
 ### Angle Sensor (Radio Buttons)
-Toggle sensor characteristics:
+Toggle pendulum sensor characteristics:
 - **Inactive** - Ideal sensor with no resolution constraints
 - **Active** - Realistic encoder with stepped readings (2π/2000 resolution)
 
@@ -84,11 +84,11 @@ The controller gain matrix K is automatically recalculated when pole locations c
 
 ### Click Interaction
 Click anywhere on the animation to apply disturbances:
-- **Click position (left/right)**: Determines direction of applied force/torque
+- **Click position (left/right of axes)**: Determines direction of applied force/torque
 - **Click position (top/bottom)**:
   - **Top** (y > 0.1): Applies torque to the pendulum
   - **Bottom** (y ≤ 0.1): Applies force to the cart
-- **Mouse button**:
+- **Mouse button (pendulum torque only)**:
   - **Left-click**: Normal disturbance (uses slider values)
   - **Right-click**: Large disturbance (4x slider values)
 

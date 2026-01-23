@@ -45,7 +45,7 @@ if __name__ == "__main__":
   }
   current_angle_sensor : SENSOR_T = 'inactive'
 
-  cart_target_position : float = 2
+  cart_target_position : float = 0
 
   # Kalman Filter
   Q = np.array([[9.48764727e-06, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
@@ -71,28 +71,29 @@ if __name__ == "__main__":
   # ----------------------------------
   fig = plt.figure(figsize=(16, 9))
 
-  # Create disturbance model with figure reference for click handling
-  disturbance_model = PendulumDisturbanceModel(input_disturbance_torque, input_disturbance_force,
-                                               fig=fig, real_time=True, disturbances=None)
-
   # Main animation axes
-  ax_main = plt.subplot2grid((5, 4), (0, 0), rowspan=5, colspan=2)
+  ax_main = plt.subplot2grid((5, 4), (0, 0), rowspan=5, colspan=3)
   ax_main.set_aspect("equal")
-  ax_main.set_xlim(-0.5, 2.5)
+  ax_main.set_xlim(-1.5, 1.5)
   ax_main.set_ylim(-0.1, 1)
   ax_main.set_title("Cart-Pendulum System")
 
+  # Create disturbance model with figure reference for click handling
+  disturbance_model = PendulumDisturbanceModel(input_disturbance_torque, input_disturbance_force,
+                                               fig=fig,ax=ax_main, real_time=True, disturbances=None)
+
+
   # Control panel axes - right side
-  ax_controller = plt.subplot2grid((5, 4), (0, 2), colspan=2)
+  ax_controller = plt.subplot2grid((5, 4), (0, 3))
   ax_controller.set_title("Controller")
 
-  ax_sensor = plt.subplot2grid((5, 4), (1, 2))
+  ax_sensor = plt.subplot2grid((5, 4), (1, 3))
   ax_sensor.set_title("Angle Sensor")
 
-  ax_observer = plt.subplot2grid((5, 4), (1, 3))
+  ax_observer = plt.subplot2grid((5, 4), (2, 3))
 
-  ax_reset = plt.subplot2grid((5, 4), (2, 2))
-  ax_reset_ctrl = plt.subplot2grid((5, 4), (2, 3))
+  ax_reset = plt.subplot2grid((5, 4), (3, 3))
+  ax_reset_ctrl = plt.subplot2grid((5, 4), (4, 3))
 
   # Adjust layout for sliders at bottom
   fig.subplots_adjust(right=0.97, left=0.05, bottom=0.35, top=0.95)
@@ -136,7 +137,7 @@ if __name__ == "__main__":
   btn_reset_ctrl = Button(ax_reset_ctrl, 'Reset Controller')
 
   # System parameter sliders
-  slider_target = Slider(ax_target, 'Target Position', -1.0, 3.0, valinit=cart_target_position, valstep=0.1)
+  slider_target = Slider(ax_target, 'Target Position', -1.0, 1.0, valinit=cart_target_position, valstep=0.1)
   slider_torque = Slider(ax_torque, 'Disturbance Torque', 0.0, 10.0, valinit=input_disturbance_torque, valstep=0.5)
   slider_force = Slider(ax_force, 'Disturbance Force', 0.0, 20.0, valinit=input_disturbance_force, valstep=0.5)
 
