@@ -1,6 +1,6 @@
 import numpy as np
 
-BUFFER_SIZE = 20
+BUFFER_SIZE = 100
 
 class BasicObserver():
   """

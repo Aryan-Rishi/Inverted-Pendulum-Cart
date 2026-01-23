@@ -21,6 +21,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 # from state_estimator import BasicObserver as Observer
 from system_controller.state_estimator import ExtendedKalmanObserver as Observer
+from system_controller.state_estimator import BasicObserver as BasicObserver
 
 save_to_file = True
 
@@ -35,7 +36,7 @@ current_sim_time = 0.0
 controller_update_times = []
 
 
-def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | None, render : list[Line2D], 
+def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | BasicObserver | None, render : list[Line2D], 
                         disturbance_model : PendulumDisturbanceModel | None, target_postion : float):
   global current_sim_time, control_history, time_history
       
@@ -56,7 +57,7 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
     start_time = time.time_ns()
     control_signal = controller.update(state, config.sim_timestep)
     controller_update_times.append(time.time_ns() - start_time)
-    if estimator is not None:
+    if estimator is not None and isinstance(estimator, Observer):
       estimator.predict(np.array([control_signal,0])) # type: ignore
 
     # Disturbance impulse at pole
@@ -110,7 +111,9 @@ if __name__ == "__main__":
 
   mission = config.missions[args.mission]
 
-  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000)) # 1000CPR sensor
+  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, 
+                              position_sensor = MockSensor(noise=True, magnitude=0.05),
+                              angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000)) # 1000CPR sensor
   system.init([0,0,mission.starting_angle / 180 * np.pi,0])
 
   # Q = np.array([
@@ -130,6 +133,7 @@ if __name__ == "__main__":
   R = np.array([[1.00000000e+00, 0.00000000e+00],
                 [0.00000000e+00, 3.28986813e-06]])
   estimator = Observer(system, config.sim_timestep, Q, R)
+  # estimator = BasicObserver([0, 5*np.pi/180])
   controller = Controller()
 
   fig, ax = plt.subplots(1,1)
@@ -161,33 +165,38 @@ if __name__ == "__main__":
       print(f"❌ Failed to save animation: {e}")
   
   # Plot Control Signal
-  plt.figure(figsize=(10, 10))
-  plt.subplot(2,1,1)
+  plt.figure(figsize=(10, 5))
   plt.plot(time_history, control_history, label='Control Signal (u)')
   plt.title(f"Control Signal over Time ({controller_name})")
   plt.xlabel("Time (s)"); plt.ylabel("Force (N)")
   plt.grid(True); plt.legend()
+  plt.savefig(f'outputs/control_signal_{controller_name}.png')
+  print(f"✅ Control signal plot saved to control_signal_{controller_name}.png")
 
+  plt.figure(figsize=(10, 10))
   np_state_history = np.array(state_history)
+  np_true_state_history = np.array(true_state_history)
+  plt.subplot(2,1,1)
+  plt.plot(time_history, np_state_history[:,0], label='x (est)')
+  plt.plot(time_history, np_state_history[:,1], label='x_dot (est)')
+  plt.plot(time_history, np_true_state_history[:,0], '--', label='x')
+  plt.plot(time_history, np_true_state_history[:,1], '--', label='x_dot')
+  plt.xlabel("Time (s)"); plt.ylabel("(m)"); plt.grid(True); plt.legend()
+  plt.title(f"Positional state estimation over time ({controller_name}) (noised sensor)")
+
   plt.subplot(2,1,2)
-  # plt.plot(time_history, np_state_history[:,0], label='x')
-  # plt.plot(time_history, np_state_history[:,1], label='x_dot')
   plt.plot(time_history, np_state_history[:,2], label='theta (est)')
   plt.plot(time_history, np_state_history[:,3], label='theta_dot (est)')
-  
-  np_state_history = np.array(true_state_history)
-  # plt.plot(time_history, np_state_history[:,0], '--')
-  # plt.plot(time_history, np_state_history[:,1], '--')
-  plt.plot(time_history, np_state_history[:,2], '--', label='theta')
-  plt.plot(time_history, np_state_history[:,3], '--', label='theta_dot')
+  plt.plot(time_history, np_true_state_history[:,2], '--', label='theta')
+  plt.plot(time_history, np_true_state_history[:,3], '--', label='theta_dot')
+  plt.xlabel("Time (s)"); plt.ylabel("(rads)"); plt.grid(True); plt.legend()
 
-  np_state_history = np.array(sensor_state_history)
-  plt.plot(time_history, np_state_history[:,1], ':', label='sensor')
+  # np_state_history = np.array(sensor_state_history)
+  # plt.plot(time_history, np_state_history[:,1], ':', label='sensor')
 
-  plt.title(f"State estimation over time ({controller_name})")
-  plt.xlabel("Time (s)")
+  plt.title(f"Angle state estimation over time ({controller_name}) (quantised sensor)")
   plt.grid(True); plt.legend()
-
+  plt.tight_layout()
   plt.savefig(f'outputs/behaviour_{controller_name}.png')
   print(f"✅ Behaviour plot saved to behaviour_{controller_name}.png")
 
