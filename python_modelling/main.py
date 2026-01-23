@@ -36,64 +36,23 @@ current_sim_time = 0.0
 
 def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | BasicObserver | None, render : list[Line2D], 
                         disturbance_model : PendulumDisturbanceModel | None, target_postion : float):
-  global current_sim_time, control_history, time_history
-      
-  n_controller_steps = int(config.render_timestep / config.sim_timestep)
-  for _ in range(n_controller_steps):
-    if estimator is None:
-      state = copy(system.state)
-    else:
-      estimator.update(np.array(system.get_sensor_state()).T)
-      state = estimator.state
-      
-    state[0] -= target_postion
-    # Store state history
-    state_history.append(state)
-    true_state_history.append(system.state)
-    sensor_state_history.append([*system.get_sensor_state()])
-
-    control_signal = controller.update(state, config.sim_timestep)
-    if estimator is not None and isinstance(estimator, Observer):
-      estimator.predict(np.array([control_signal,0])) # type: ignore
-
-    # Disturbance impulse at pole
-    if disturbance_model:
-      applied_torque,applied_force = disturbance_model.get_disturbances(config.sim_timestep)
-      system.step(config.sim_timestep, control_signal + applied_force, applied_torque)
-    else:
-      system.step(config.sim_timestep, control_signal)
-    
-    # Store history
-    control_history.append(control_signal)
-    time_history.append(current_sim_time)
-    current_sim_time += config.sim_timestep
-
-  return system.render(render)
+    # This function is kept for reference but wrapper below is used for metrics
+    pass 
 
 
 if __name__ == "__main__":
   # Parse CLI args
   parser = argparse.ArgumentParser()
-  parser.add_argument(
-    "-m", "--mission",
-    choices=list(config.missions.keys()),
-    default=None,
-    help="Mission ID, missions defined in config.py"
-  )
-  parser.add_argument(
-    "-c", "--controller",
-    choices=get_args(config.CONTROLLER_TYPE),
-    default=config.default_controller,
-    help=f"Controller ID. Defaults to {config.default_controller} as in config.py"
-  )
-
+  parser.add_argument("-m", "--mission", choices=list(config.missions.keys()), default=None, help="Mission ID")
+  parser.add_argument("-c", "--controller", choices=get_args(config.CONTROLLER_TYPE), default=config.default_controller, help="Controller ID")
   args = parser.parse_args()
+  
   if args.mission == None:
     default = list(config.missions.keys())[0]
     args.mission = default
     print(f"No mission specified - defaulting to {default}")
-  
-  # Only import the controller we actually need
+
+  # Import Controller
   if args.controller == 'LQR':
     from system_controller.lqr_controller import LQRController as Controller
   elif args.controller == 'PID':
@@ -107,93 +66,149 @@ if __name__ == "__main__":
 
   mission = config.missions[args.mission]
 
-  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, 
-                              position_sensor = MockSensor(noise=True, magnitude=0.05),
-                              angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000)) # 1000CPR sensor
+  # Initialize System with Noised Sensors
+  system = CartPendulumSystem(
+      ts = config.sim_timestep, 
+      pend_damp=0.01, 
+      position_sensor = MockSensor(noise=True, magnitude=0.05),
+      angle_sensor = MockSensor(noise=False, magnitude=0.001, resolution = 2*np.pi/2000)
+  )
   system.init([0,0,mission.starting_angle / 180 * np.pi,0])
 
-  # Q = np.array([
-  #   [1, 0,   0,   0],
-  #   [0, 0.4, 0,   0],
-  #   [0, 0,   1e-6, 0],
-  #   [0, 0,   0,   0.2]
-  # ])
-  # R = np.array([
-  #   [0.1, 0],
-  #   [0,   5e3]
-  # ])
-  Q = np.array([[9.48764727e-06, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
-                [0.00000000e+00, 3.67835076e-10, 0.00000000e+00, 0.00000000e+00],
-                [0.00000000e+00, 0.00000000e+00, 6.76380213e-08, 0.00000000e+00],
-                [0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 5.95601388e-06]])
-  R = np.array([[1.00000000e+00, 0.00000000e+00],
-                [0.00000000e+00, 3.28986813e-06]])
+  Q = np.diag([1e-5, 1e-9, 1e-7, 1e-5])
+  R = np.diag([1.0, 1e-5])
   estimator = Observer(system, config.sim_timestep, Q, R)
-  # estimator = BasicObserver([0, 5*np.pi/180])
   controller = Controller()
 
+  # Visualization Setup
   fig, ax = plt.subplots(1,1)
   ax.set_aspect("equal")
   ax.set_xlim(-0.5,2.5); ax.set_ylim(-0.1,1)
 
-  render = system.render() # Initialise render object
+  render = system.render()
   disturbance_model = PendulumDisturbanceModel(config.input_disturbance_torque, config.input_disturbance_force, 
-                                               real_time=config.real_time, 
-                                               disturbances=mission.disturbances)
+                                               real_time=config.real_time, disturbances=mission.disturbances)
+
+  # Custom Step Wrapper to measure Compute Time
+  compute_times = []
+  
+  def step_wrapper(frame):
+      global current_sim_time, control_history, time_history
+      n_steps = int(config.render_timestep / config.sim_timestep)
+      
+      for _ in range(n_steps):
+          if estimator is None:
+              state = copy(system.state)
+          else:
+              estimator.update(np.array(system.get_sensor_state()).T)
+              state = estimator.state
+              
+          state[0] -= mission.target_position
+          
+          # History
+          state_history.append(state)
+          true_state_history.append(system.state)
+          sensor_state_history.append([*system.get_sensor_state()])
+
+          # --- MEASURE CONTROLLER UPDATE ---
+          t0 = time.perf_counter()
+          control_signal = controller.update(state, config.sim_timestep)
+          t1 = time.perf_counter()
+          compute_times.append((t1 - t0) * 1000.0) # ms
+          # ---------------------------------
+
+          if estimator:
+              estimator.predict(np.array([control_signal,0]))
+
+          # Disturbance
+          if disturbance_model:
+              T, F = disturbance_model.get_disturbances(config.sim_timestep)
+              system.step(config.sim_timestep, control_signal + F, T)
+          else:
+              system.step(config.sim_timestep, control_signal)
+              
+          control_history.append(control_signal)
+          time_history.append(current_sim_time)
+          current_sim_time += config.sim_timestep
+
+      return system.render(render)
 
   frames = int(config.sim_time/config.render_timestep)
-  animation = anim.FuncAnimation(fig, lambda x : step_sys_and_render(system, controller, estimator, render, disturbance_model, mission.target_position), 
-                                 interval = config.render_timestep*1000, frames=frames, repeat=False, blit=True)
+  animation = anim.FuncAnimation(fig, step_wrapper, interval=config.render_timestep*1000, frames=frames, repeat=False, blit=True)
   
-  # Determine controller name for file saving
   controller_name = Controller.__name__
   print(f"Running simulation with: {controller_name}")
   
   if config.real_time:
     plt.show()
   else:
-    print(f"Saving animation to simulation_{controller_name}.gif (this may take a moment)...")
+    print(f"Saving animation to outputs/simulation_{controller_name}.gif...")
     try:
-      # Not sure why the extra factor of 1.5 is needed, but the animation is too fast otherwise
       animation.save(f'outputs/simulation_{controller_name}.gif', writer=anim.PillowWriter(fps=int(1.0/1.5/config.render_timestep))) 
-      print(f"✅ Animation saved to simulation_{controller_name}.gif")
+      print(f"✅ Saved GIF.")
     except Exception as e:
-      print(f"❌ Failed to save animation: {e}")
+      print(f"❌ Failed to save GIF: {e}")
   
-  # Plot Control Signal
-  plt.figure(figsize=(10, 5))
-  plt.plot(time_history, control_history, label='Control Signal (u)')
-  plt.title(f"Control Signal over Time ({controller_name})")
-  plt.xlabel("Time (s)"); plt.ylabel("Force (N)")
-  plt.grid(True); plt.legend()
-  plt.savefig(f'outputs/control_signal_{controller_name}.png')
-  print(f"✅ Control signal plot saved to control_signal_{controller_name}.png")
-
-  plt.figure(figsize=(10, 10))
+  # --- METRICS ---
+  avg_time = np.mean(compute_times)
+  max_time = np.max(compute_times)
+  
+  # Peak Deviation
   np_state_history = np.array(state_history)
+  angles = np_state_history[:, 2]
+  peak_error = np.max(np.abs(angles))
+  
+  print(f"📊 Metrics - {controller_name}")
+  print(f"   Avg Optimization Time: {avg_time:.3f} ms")
+  print(f"   Max Optimization Time: {max_time:.3f} ms")
+  print(f"   Peak Angle Deviation:  {np.degrees(peak_error):.2f} deg")
+
+  # --- PLOT 1: State Estimation (Robustness) ---
+  plt.figure(figsize=(10, 8))
+  
   np_true_state_history = np.array(true_state_history)
+  
+  # Position Susbplot
   plt.subplot(2,1,1)
   plt.plot(time_history, np_state_history[:,0], label='x (est)')
   plt.plot(time_history, np_state_history[:,1], label='x_dot (est)')
   plt.plot(time_history, np_true_state_history[:,0], '--', label='x')
   plt.plot(time_history, np_true_state_history[:,1], '--', label='x_dot')
-  plt.xlabel("Time (s)"); plt.ylabel("(m)"); plt.grid(True); plt.legend()
-  plt.title(f"Positional state estimation over time ({controller_name}) (noised sensor)")
+  plt.ylabel("Position (m) / Speed (m/s)")
+  plt.title(f"Positional State Estimation ({controller_name})")
+  plt.grid(True); plt.legend()
 
+  # Angle Subplot
   plt.subplot(2,1,2)
   plt.plot(time_history, np_state_history[:,2], label='theta (est)')
   plt.plot(time_history, np_state_history[:,3], label='theta_dot (est)')
   plt.plot(time_history, np_true_state_history[:,2], '--', label='theta')
   plt.plot(time_history, np_true_state_history[:,3], '--', label='theta_dot')
-  plt.xlabel("Time (s)"); plt.ylabel("(rads)"); plt.grid(True); plt.legend()
-
-  # np_state_history = np.array(sensor_state_history)
-  # plt.plot(time_history, np_state_history[:,1], ':', label='sensor')
-
-  plt.title(f"Angle state estimation over time ({controller_name}) (quantised sensor)")
+  plt.ylabel("Angle (rad) / Rate (rad/s)")
+  plt.title(f"Angle State Estimation ({controller_name})")
+  plt.xlabel("Time (s)")
   plt.grid(True); plt.legend()
+  
   plt.tight_layout()
   plt.savefig(f'outputs/behaviour_{controller_name}.png')
-  print(f"✅ Behaviour plot saved to behaviour_{controller_name}.png")
+  print(f"✅ Saved Estimator Plot: behaviour_{controller_name}.png")
 
-  plt.show()
+  # --- PLOT 2: Performance Metrics (Control + Time) ---
+  plt.figure(figsize=(10, 8))
+  
+  plt.subplot(2,1,1)
+  plt.plot(time_history, control_history)
+  plt.title(f"Control Effort - {controller_name}\nPeak Dev: {np.degrees(peak_error):.2f}°")
+  plt.ylabel("Force (N)"); plt.grid(True)
+  
+  plt.subplot(2,1,2)
+  plt.plot(compute_times)
+  plt.title(f"Computational Cost\nAvg: {avg_time:.3f}ms | Max: {max_time:.3f}ms")
+  plt.ylabel("Time (ms)"); plt.xlabel("Step"); plt.grid(True)
+  
+  plt.tight_layout()
+  plt.savefig(f'outputs/performance_{controller_name}.png')
+  print(f"✅ Saved Performance Plot: performance_{controller_name}.png")
+  
+  if not config.real_time:
+      plt.close('all') # AUTO-CLOSE WINDOWS

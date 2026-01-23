@@ -73,12 +73,16 @@ The following metrics were gathered under **identical test conditions**:
 
 #### LQR Controller
 ![LQR Behaviour](../outputs/behaviour_LQRController.png)
+![LQR Performance](../outputs/performance_LQRController.png)
 
 #### PID Controller
 ![PID Behaviour](../outputs/behaviour_PIDController.png)
+![PID Performance](../outputs/performance_PIDController.png)
 
 #### MPC Controller
 ![MPC Behaviour](../outputs/behaviour_MPCController.png)
+![MPC Performance](../outputs/performance_MPCController.png)
 
 #### Pole Placement Controller
 ![Pole Placement Behaviour](../outputs/behaviour_PolePlacementController.png)
+![Pole Placement Performance](../outputs/performance_PolePlacementController.png)
