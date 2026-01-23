@@ -16,3 +16,18 @@ conda env update -f python_modelling/conda-env.yml --prune` with the enviroment 
 Instructions for running the individal elements are in the `dynamic_visualiser/` and `python_modelling/` directories. 
 
 > Note when testing the PID that it currently only responds to the angle element of state - a second coupled or encompassing PID would be needed to control position, which we do not have an implementation for.
+
+
+## Examples
+
+These were rendered from `python_modelling/main.py`
+
+### Mission A (disturbance sequence)
+![Mission A](results/mission_A_LQRController.gif)
+
+### Mission B
+Starting from a 15 degree angle
+![Mission A](results/mission_B_15_LQRController.gif)
+
+### Mission C
+![Mission A](results/mission_C_LQRController.gif)
