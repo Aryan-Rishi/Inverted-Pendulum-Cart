@@ -5,6 +5,7 @@ from copy import copy
 from typing import get_args
 import time
 
+from matplotlib.patches import FancyArrow
 import matplotlib.pyplot as plt
 import matplotlib.animation as anim
 from matplotlib.lines import Line2D
@@ -33,10 +34,15 @@ sensor_state_history = []
 time_history = []
 current_sim_time = 0.0
 
+controller_update_times = []
 
-def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | BasicObserver | None, render : list[Line2D], 
+
+impulse_step_persistence = 100
+last_impulse = 0
+
+def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | BasicObserver | None, render : list[Line2D | FancyArrow], 
                         disturbance_model : PendulumDisturbanceModel | None, target_postion : float):
-  global current_sim_time, control_history, time_history
+  global current_sim_time, control_history, time_history, last_impulse
       
   n_controller_steps = int(config.render_timestep / config.sim_timestep)
   for _ in range(n_controller_steps):
@@ -52,7 +58,9 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
     true_state_history.append(system.state)
     sensor_state_history.append([*system.get_sensor_state()])
 
+    start_time = time.time_ns()
     control_signal = controller.update(state, config.sim_timestep)
+    controller_update_times.append(time.time_ns() - start_time)
     if estimator is not None and isinstance(estimator, Observer):
       estimator.predict(np.array([control_signal,0])) # type: ignore
 
@@ -60,6 +68,29 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
     if disturbance_model:
       applied_torque,applied_force = disturbance_model.get_disturbances(config.sim_timestep)
       system.step(config.sim_timestep, control_signal + applied_force, applied_torque)
+      
+      x_start = -100; x_diff = -100; y_start = -100
+      no_update = False
+      if applied_force != 0:
+        x_start = system.state[0] - 0.2*np.sign(applied_force)
+        x_diff = 0.1*np.sign(applied_force)
+        y_start = -0.025
+        last_impulse = impulse_step_persistence
+      elif applied_torque != 0:
+        x_start = system.state[0] - 0.2*np.sign(applied_torque)
+        x_diff = 0.1*np.sign(applied_torque)
+        y_start = system.L
+        last_impulse = impulse_step_persistence
+
+      if x_start == x_diff == y_start == -100:
+        if last_impulse > 0:
+          last_impulse -= 1
+          no_update = True
+
+      if not no_update and len(render) < 3:
+        render.append(plt.arrow(x_start,y_start,x_diff,0,head_width=0.02))
+      elif not no_update and isinstance(render[2],FancyArrow):
+        render[2].set_data(x = x_start,y = y_start,dx = x_diff,dy = 0)
     else:
       system.step(config.sim_timestep, control_signal)
     
@@ -134,11 +165,11 @@ if __name__ == "__main__":
 
   fig, ax = plt.subplots(1,1)
   ax.set_aspect("equal")
-  ax.set_xlim(-0.5,2.5); ax.set_ylim(-0.1,1)
+  ax.set_xlim(-0.5,mission.target_position + 0.5); ax.set_ylim(-0.1,1)
 
   render = system.render() # Initialise render object
   disturbance_model = PendulumDisturbanceModel(config.input_disturbance_torque, config.input_disturbance_force, 
-                                               real_time=config.real_time, 
+                                               real_time=mission.disturbances is None, 
                                                disturbances=mission.disturbances)
 
   frames = int(config.sim_time/config.render_timestep)
@@ -195,5 +226,7 @@ if __name__ == "__main__":
   plt.tight_layout()
   plt.savefig(f'outputs/behaviour_{controller_name}.png')
   print(f"✅ Behaviour plot saved to behaviour_{controller_name}.png")
+
+  print(f"{controller_name}: Average controller timestep: {np.mean(controller_update_times)}ns")
 
   plt.show()

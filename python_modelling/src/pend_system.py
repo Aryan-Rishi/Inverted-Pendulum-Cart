@@ -1,3 +1,4 @@
+from matplotlib.patches import FancyArrow
 import numpy as np
 from scipy.integrate import odeint
 import casadi as ca
@@ -63,11 +64,11 @@ class CartPendulumSystem:
     self.state = odeint(self.dxdt,self.state, [self._t, self._t+dt], tfirst=True, args=(F,T,))[-1]
     self._t += dt
 
-  def render(self, line_collection : list[Line2D] | None = None):
+  def render(self, line_collection : list[Line2D | FancyArrow] | None = None):
     x = self.state[0]
     thet = self.state[2]
 
-    if line_collection:
+    if line_collection and isinstance(line_collection[0], Line2D) and isinstance(line_collection[1], Line2D):
       line_collection[0].set_data([x-0.05,x+0.05,x+0.05,x-0.05,x-0.05],[0,0,-0.05,-0.05,0])
       line_collection[1].set_data([x,x+np.sin(thet)*self.L],[0,np.cos(thet)*self.L])
 
