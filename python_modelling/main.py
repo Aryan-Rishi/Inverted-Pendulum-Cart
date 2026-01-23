@@ -66,7 +66,7 @@ if __name__ == "__main__":
 
   mission = config.missions[args.mission]
 
-  # Initialize System with Noised Sensors
+  # Initialise System with Noised Sensors
   system = CartPendulumSystem(
       ts = config.sim_timestep, 
       pend_damp=0.01, 
@@ -80,7 +80,7 @@ if __name__ == "__main__":
   estimator = Observer(system, config.sim_timestep, Q, R)
   controller = Controller()
 
-  # Visualization Setup
+  # Visualisation Setup
   fig, ax = plt.subplots(1,1)
   ax.set_aspect("equal")
   ax.set_xlim(-0.5,2.5); ax.set_ylim(-0.1,1)
@@ -159,8 +159,8 @@ if __name__ == "__main__":
   peak_error = np.max(np.abs(angles))
   
   print(f"📊 Metrics - {controller_name}")
-  print(f"   Avg Optimization Time: {avg_time:.3f} ms")
-  print(f"   Max Optimization Time: {max_time:.3f} ms")
+  print(f"   Avg Optimisation Time: {avg_time:.3f} ms")
+  print(f"   Max Optimisation Time: {max_time:.3f} ms")
   print(f"   Peak Angle Deviation:  {np.degrees(peak_error):.2f} deg")
 
   # --- PLOT 1: State Estimation (Robustness) ---

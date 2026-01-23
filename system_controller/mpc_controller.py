@@ -64,7 +64,7 @@ class MPCController:
             cost += x_curr.T @ self.P @ x_curr
             return cost
             
-        # Optimization
+        # Optimisation
         # Warm Start
         self.u_guess = np.roll(self.u_guess, -1)
         self.u_guess[-1] = 0.0
