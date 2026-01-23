@@ -1,15 +1,8 @@
 # Python System Simulation
 
-Create the conda environment to run this simulation using the following command
-```
-conda env create -f python_modelling/conda-env.yml
-```
+This script is meant for testing the individual missions and controller response to them. 
 
->If you already have an enviromnent and `conda-env.yml` updates, run `
-conda env update -f python_modelling/conda-env.yml --prune` with the enviroment active to update it.
-
-
-The simulation is then run from the `main` script (_not_ the `src/` directory).
+The simulation is run from the `main` script (_not_ the `src/` directory).
 The function takes two arguments, outlined below:
 
 | Code | Description 

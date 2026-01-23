@@ -1,6 +1,6 @@
 # Dynamic Visualiser - Interactive Controls
 
-This directory contains an interactive visualiser for the cart-pendulum system with real-time parameter control.
+This directory contains an interactive visualiser for the cart-pendulum system with real-time parameter control, used for general tuning and testing.
 
 ## Files
 
