@@ -17,7 +17,7 @@ missions : dict[str, Mission] = {
       {"t":0.5, "torque": 0, "force": 20},
       {"t":2, "torque": -4, "force": 0},
     ]),
-  'B': Mission(5, target_position=0, disturbances=None),
+  'B': Mission(10, target_position=0, disturbances=None),
   'C': Mission(0, target_position=2, disturbances=None)
 }
 
