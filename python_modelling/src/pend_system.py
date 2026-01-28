@@ -84,6 +84,26 @@ class CartPendulumSystem:
   def get_sensor_state(self):
     return self.position_sensor.get_reading(self.state[0]), self.angle_sensor.get_reading(self.state[2])
   
+  def get_linearized_matrices(self):
+      """
+      Returns linearized A and B matrices for cart-pendulum system
+      around upright equilibrium (theta=0)
+      """
+      A = np.array([
+          [0,    1,                    0,                  0],
+          [0,    0,                -self.m*self.g/self.M,           self.c/(self.M*self.L)],
+          [0,    0,                    0,                  1],
+          [0,    0,  (self.M+self.m)*self.g/(self.M*self.L), -(self.M+self.m)*self.c/(self.m*self.M*self.L**2)]
+      ])
+
+      B = np.array([
+          [0,          0],
+          [1/self.M,    -1/(self.M*self.L)],
+          [0,          0],
+          [-1/(self.M*self.L), (self.M+self.m)/(self.m*self.M*self.L**2)]
+      ])
+
+      return A, B
 
   ### Jacobian calculations for EKF
 

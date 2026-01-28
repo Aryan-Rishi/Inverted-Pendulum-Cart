@@ -24,8 +24,6 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from system_controller.state_estimator import ExtendedKalmanObserver as Observer
 from system_controller.state_estimator import BasicObserver as BasicObserver
 
-save_to_file = True
-
 # Global storage for control history
 control_history = []
 state_history = []
@@ -99,7 +97,7 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
     time_history.append(current_sim_time)
     current_sim_time += config.sim_timestep
 
-  return system.render(render)
+  return system.render(render) if render else []
 
 
 if __name__ == "__main__":
