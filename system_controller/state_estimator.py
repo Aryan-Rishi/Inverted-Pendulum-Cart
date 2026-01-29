@@ -1,6 +1,6 @@
 import numpy as np
 
-BUFFER_SIZE = 20
+BUFFER_SIZE = 100
 
 class BasicObserver():
   """
@@ -40,6 +40,10 @@ class ExtendedKalmanObserver():
     self.covariance = np.eye(self.system_size)*0.1
     self.Qk = Q
     self.Rk = R
+
+  def reset(self):
+    self._state = self.system.state
+    self.covariance = np.eye(self.system_size)*0.1
     
   def update(self, measurement: np.ndarray, return_innovation: bool = False):
     # Innovation
