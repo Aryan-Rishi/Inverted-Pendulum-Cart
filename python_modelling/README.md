@@ -25,3 +25,11 @@ Mission B:
 
 Mission C:
 - Defines a non-zero target position for the cart to traverse to, while maintaining the stability requirement.
+
+## Force Estimation
+
+Running the following command will produce a data file and a figure
+
+```
+python python_modelling/force_characterisation/process.py
+```

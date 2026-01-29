@@ -23,6 +23,7 @@ if __name__ == "__main__":
   plots = []
   axs = []
   offst = -45
+  symbols = ['x','o','+','*','s']
 
   for key, axis_label, c in [('cart_mass', 'Cart Mass (kg)', 'tab:blue'), 
                         ('pend_len', 'Pendulum Mass (kg)', 'tab:orange'), 
@@ -36,7 +37,7 @@ if __name__ == "__main__":
     else:
       axs.append(host.twinx())
     
-    for subkey in subkeys:
+    for i, subkey in enumerate(subkeys):
       keys = list(filter(lambda x : subkey in x, all_keys))
     
       values = [float(x.split(':')[1]) for x in keys]
@@ -44,7 +45,7 @@ if __name__ == "__main__":
       
       if ';' in subkey:
         label = subkey.split(';')[-1].replace('-', ' ')
-        plots.extend(axs[-1].plot(data, values, 'x-', label=label, c=c))
+        plots.extend(axs[-1].plot(data, values, f'{symbols[i % len(symbols)]}-', label=label, c=c))
       else:
         axs[-1].plot(data, values, 'x-', c=c)
       
