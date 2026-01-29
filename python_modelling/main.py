@@ -139,26 +139,16 @@ if __name__ == "__main__":
   mission = config.missions[args.mission]
 
   system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, 
-                              position_sensor = MockSensor(noise=True, magnitude=0.05),
-                              angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000)) # 1000CPR sensor
+                              position_sensor = MockSensor(noise=False, magnitude=0.05),
+                              angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000, bias_resolution = True)) # 1000CPR sensor
   system.init([0,0,mission.starting_angle / 180 * np.pi,0])
 
-  # Q = np.array([
-  #   [1, 0,   0,   0],
-  #   [0, 0.4, 0,   0],
-  #   [0, 0,   1e-6, 0],
-  #   [0, 0,   0,   0.2]
-  # ])
-  # R = np.array([
-  #   [0.1, 0],
-  #   [0,   5e3]
-  # ])
-  Q = np.array([[9.48764727e-06, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
-                [0.00000000e+00, 3.67835076e-10, 0.00000000e+00, 0.00000000e+00],
-                [0.00000000e+00, 0.00000000e+00, 6.76380213e-08, 0.00000000e+00],
-                [0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 5.95601388e-06]])
-  R = np.array([[1.00000000e+00, 0.00000000e+00],
-                [0.00000000e+00, 3.28986813e-06]])
+  Q = np.array([[9.48764727e-00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
+                [0.00000000e+00, 3.67835076e-04, 0.00000000e+00, 0.00000000e+00],
+                [0.00000000e+00, 0.00000000e+00, 6.76380213e-02, 0.00000000e+00],
+                [0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 5.95601388e-00]])
+  R = np.array([[1.00000000e+06, 0.00000000e+00],
+                [0.00000000e+00, 3.28986813e+02]])
   estimator = Observer(system, config.sim_timestep, Q, R)
   # estimator = BasicObserver([0, 5*np.pi/180])
   controller = Controller()
@@ -218,8 +208,8 @@ if __name__ == "__main__":
   plt.plot(time_history, np_true_state_history[:,3], '--', label='theta_dot')
   plt.xlabel("Time (s)"); plt.ylabel("(rads)"); plt.grid(True); plt.legend()
 
-  # np_state_history = np.array(sensor_state_history)
-  # plt.plot(time_history, np_state_history[:,1], ':', label='sensor')
+  np_state_history = np.array(sensor_state_history)
+  plt.plot(time_history, np_state_history[:,1], ':', label='sensor')
 
   plt.title(f"Angle state estimation over time ({controller_name}) (quantised sensor)")
   plt.grid(True); plt.legend()
