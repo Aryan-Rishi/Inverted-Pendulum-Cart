@@ -138,7 +138,7 @@ if __name__ == "__main__":
 
   mission = config.missions[args.mission]
 
-  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, 
+  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, motor_gearbox = 34.1, wheel_radius = 0.035,
                               position_sensor = MockSensor(noise=True, magnitude=0.05),
                               angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000)) # 1000CPR sensor
   system.init([0,0,mission.starting_angle / 180 * np.pi,0])
