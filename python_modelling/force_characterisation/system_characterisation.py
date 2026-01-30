@@ -1,6 +1,5 @@
 import sys, os
 
-from matplotlib.patches import FancyArrow
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 import pickle as pkl
@@ -8,6 +7,7 @@ import pickle as pkl
 import matplotlib.pyplot as plt
 import matplotlib.animation as anim
 from matplotlib.lines import Line2D
+from matplotlib.patches import Circle, FancyArrow
 
 import numpy as np
 
@@ -36,19 +36,20 @@ def calc_lqr(A : np.ndarray, B : np.ndarray) -> np.ndarray:
 
 
 frame_num = 0
-def autoclose_system(fig, frame_count, system : CartPendulumSystem, controller, render : list[Line2D | FancyArrow]):
+def autoclose_system(fig, frame_count, system : CartPendulumSystem, controller, render : list[Line2D | FancyArrow | Circle]):
   global frame_num
   if frame_num < frame_count: return step_sys_and_render(system, controller, None, render, None, 0)
   plt.close(fig)
+  return []
 
 
 def characterise():
   parameter_ranges = {
     'cart_mass': [0.5, 0.75, 1.0, 1.25, 1.5],
     'pend_len': [0.6, 0.7, 0.8, 0.9, 1.0],
-    'starting_angle;pend-len-0.6' : [5, 10, 15, 20, 25, 30, 35],
-    'starting_angle;pend-len-0.8' : [5, 10, 15, 20, 25, 30, 35],
-    'starting_angle;pend-len-1.0' : [5, 10, 15, 20, 25, 30, 35]
+    'starting_angle;pend-len-0.6' : [5, 10, 15, 20, 25],
+    'starting_angle;pend-len-0.8' : [5, 10, 15, 20, 25],
+    'starting_angle;pend-len-1.0' : [5, 10, 15, 20, 25]
   }
   default_system_params = {'cart_mass' : 1.0, 'pend_len': 0.8}
   default_starting_angle = 10
@@ -74,8 +75,11 @@ def characterise():
       c = Controller()
       c.K = calc_lqr(*system.get_linearized_matrices())
         
-      control_history.clear(); frame_num = 0 # Reset
+      global frame_num
+      control_history.clear(); frame_num = 0; # Reset
       frames = int(sim_time/config.render_timestep)
+      
+      
       for _ in range(0, frames):
         step_sys_and_render(system, c, None, [], None, 0)
       
@@ -88,6 +92,9 @@ def characterise():
       # plt.show()
       
       data[f'{param}:{value}'] = control_history.copy()
+      # plt.figure()
+      # plt.plot(control_history)
+      # plt.show()
       
   with open("python_modelling/force_characterisation/datadump.pkl", "wb") as f:
     pkl.dump(data, f)

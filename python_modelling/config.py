@@ -1,7 +1,7 @@
 from typing import Literal
 
 sim_time = 20
-real_time : bool = True
+real_time : bool = False
 
 input_disturbance_torque = 3 # Nm - applied to pendulum
 input_disturbance_force = 10 # N  - applied to cart
@@ -17,7 +17,7 @@ missions : dict[str, Mission] = {
       {"t":0.5, "torque": 0, "force": 20},
       {"t":2, "torque": -4, "force": 0},
     ]),
-  'B': Mission(10, target_position=0, disturbances=None),
+  'B': Mission(15, target_position=0, disturbances=None),
   'C': Mission(0, target_position=2, disturbances=None)
 }
 

@@ -153,7 +153,7 @@ if __name__ == "__main__":
   # estimator = BasicObserver([0, 5*np.pi/180])
   controller = Controller()
 
-  fig, ax = plt.subplots(1,1)
+  fig, ax = plt.subplots(1,1, figsize=(8 + 4*abs(mission.target_position),6))
   ax.set_aspect("equal")
   ax.set_xlim(-0.75,mission.target_position + 0.75); ax.set_ylim(-0.09,1)
 
@@ -180,44 +180,45 @@ if __name__ == "__main__":
       print(f"✅ Animation saved to simulation_{controller_name}.gif")
     except Exception as e:
       print(f"❌ Failed to save animation: {e}")
-  
-  if plot_outputs: 
-    # Plot Control Signal
-    plt.figure(figsize=(10, 5))
-    plt.plot(time_history, control_history, label='Control Signal (u)')
-    plt.title(f"Control Signal over Time ({controller_name})")
-    plt.xlabel("Time (s)"); plt.ylabel("Force (N)")
-    plt.grid(True); plt.legend()
-    plt.savefig(f'outputs/control_signal_{controller_name}.png')
-    print(f"✅ Control signal plot saved to control_signal_{controller_name}.png")
+   
+  # Plot Control Signal
+  plt.figure(figsize=(10, 5))
+  plt.plot(time_history, control_history, label='Control Signal (u)')
+  plt.title(f"Control Signal over Time ({controller_name})")
+  plt.xlabel("Time (s)"); plt.ylabel("Force (N)")
+  plt.grid(True); plt.legend()
+  plt.savefig(f'outputs/control_signal_{controller_name}.png')
+  print(f"✅ Control signal plot saved to control_signal_{controller_name}.png")
 
-    plt.figure(figsize=(10, 10))
-    np_state_history = np.array(state_history)
-    np_true_state_history = np.array(true_state_history)
-    plt.subplot(2,1,1)
-    plt.plot(time_history, np_state_history[:,0], label='x (est)')
-    plt.plot(time_history, np_state_history[:,1], label='x_dot (est)')
-    plt.plot(time_history, np_true_state_history[:,0], '--', label='x')
-    plt.plot(time_history, np_true_state_history[:,1], '--', label='x_dot')
-    plt.xlabel("Time (s)"); plt.ylabel("(m)"); plt.grid(True); plt.legend()
-    plt.title(f"Positional state estimation over time ({controller_name}) (noised sensor)")
+  plt.figure(figsize=(10, 10))
+  np_state_history = np.array(state_history)
+  np_true_state_history = np.array(true_state_history)
+  plt.subplot(2,1,1)
+  plt.plot(time_history, np_state_history[:,0], label='x (est)')
+  plt.plot(time_history, np_state_history[:,1], label='x_dot (est)')
+  plt.plot(time_history, np_true_state_history[:,0], '--', label='x')
+  plt.plot(time_history, np_true_state_history[:,1], '--', label='x_dot')
+  plt.xlabel("Time (s)"); plt.ylabel("(m)"); plt.grid(True); plt.legend()
+  plt.title(f"Positional state estimation over time ({controller_name}) (noised sensor)")
 
-    plt.subplot(2,1,2)
-    plt.plot(time_history, np_state_history[:,2], label='theta (est)')
-    plt.plot(time_history, np_state_history[:,3], label='theta_dot (est)')
-    plt.plot(time_history, np_true_state_history[:,2], '--', label='theta')
-    plt.plot(time_history, np_true_state_history[:,3], '--', label='theta_dot')
-    plt.xlabel("Time (s)"); plt.ylabel("(rads)"); plt.grid(True); plt.legend()
+  plt.subplot(2,1,2)
+  plt.plot(time_history, np_state_history[:,2], label='theta (est)')
+  plt.plot(time_history, np_state_history[:,3], label='theta_dot (est)')
+  plt.plot(time_history, np_true_state_history[:,2], '--', label='theta')
+  plt.plot(time_history, np_true_state_history[:,3], '--', label='theta_dot')
+  plt.xlabel("Time (s)"); plt.ylabel("(rads)"); plt.grid(True); plt.legend()
 
-    # np_state_history = np.array(sensor_state_history)
-    # plt.plot(time_history, np_state_history[:,1], ':', label='sensor')
+  # np_state_history = np.array(sensor_state_history)
+  # plt.plot(time_history, np_state_history[:,1], ':', label='sensor')
 
-    plt.title(f"Angle state estimation over time ({controller_name}) (quantised sensor)")
-    plt.grid(True); plt.legend()
-    plt.tight_layout()
-    plt.savefig(f'outputs/behaviour_{controller_name}.png')
-    print(f"✅ Behaviour plot saved to behaviour_{controller_name}.png")
+  plt.title(f"Angle state estimation over time ({controller_name}) (quantised sensor)")
+  plt.grid(True); plt.legend()
+  plt.tight_layout()
+  plt.savefig(f'outputs/behaviour_{controller_name}.png')
+  print(f"✅ Behaviour plot saved to behaviour_{controller_name}.png")
 
-    print(f"{controller_name}: Average controller timestep: {np.mean(controller_update_times)}ns")
+  print(f"{controller_name}: Average controller timestep: {np.mean(controller_update_times)}ns")
 
+  if plot_outputs:
+    plt.close(fig)
     plt.show()

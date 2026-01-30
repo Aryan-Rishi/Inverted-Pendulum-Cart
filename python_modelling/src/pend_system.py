@@ -72,7 +72,7 @@ class CartPendulumSystem:
 
     if line_collection:
       if isinstance(line_collection[0], Line2D):
-        line_collection[0].set_data([x-0.075,x+0.075,x+0.075,x-0.075,x-0.075],[-0.025,-0.025,-0.035,-0.035,-0.025])
+        line_collection[0].set_data([x-0.1,x+0.1,x+0.1,x-0.1,x-0.1],[-0.025,-0.025,-0.035,-0.035,-0.025])
       if isinstance(line_collection[1], Line2D):
         line_collection[1].set_data([x,x+np.sin(thet)*self.L],[0,np.cos(thet)*self.L])
       if isinstance(line_collection[2], Line2D):
@@ -84,16 +84,16 @@ class CartPendulumSystem:
       if isinstance(line_collection[4], Circle):
         line_collection[4].set_center((x, 0))
       if isinstance(line_collection[5], Circle):
-        line_collection[5].set_center((x-0.06, -0.055))
+        line_collection[5].set_center((x-0.085, -0.055))
       if isinstance(line_collection[6], Circle):
-        line_collection[6].set_center((x+0.06, -0.055))
+        line_collection[6].set_center((x+0.085, -0.055))
 
       return line_collection
 
     else:
       line_collection = []
 
-      line_collection.extend(plt.plot([x-0.075,x+0.075,x+0.075,x-0.075,x-0.075],[-0.025,-0.025,-0.035,-0.035,-0.025],'k'))
+      line_collection.extend(plt.plot([x-0.1,x+0.1,x+0.1,x-0.1,x-0.1],[-0.025,-0.025,-0.035,-0.035,-0.025],'k'))
       line_collection.extend(plt.plot([x,x+np.sin(thet)*self.L],[0,np.cos(thet)*self.L],'k'))
       line_collection.extend(plt.plot([x-0.025, x-0.015, x+0.015, x+0.025],[-0.025, 0.02, 0.02, -0.025],'k'))
       pend_mass = Circle((x+np.sin(thet)*self.L,np.cos(thet)*self.L), radius=0.015, edgecolor='k', facecolor = 'w', zorder=2)
@@ -101,9 +101,9 @@ class CartPendulumSystem:
       pend_pivot = Circle((x, 0), radius=0.0075, color='k')
       line_collection.append(pend_pivot); plt.gca().add_patch(pend_pivot)
       
-      wheel1 = Circle((x-0.065, -0.055), radius=0.035, edgecolor='k', facecolor = 'w', linewidth = 1.5, zorder=2)
+      wheel1 = Circle((x-0.085, -0.055), radius=0.035, edgecolor='k', facecolor = 'w', linewidth = 1.5, zorder=2)
       line_collection.append(wheel1); plt.gca().add_patch(wheel1)
-      wheel2 = Circle((x+0.065, -0.055), radius=0.035, edgecolor='k', facecolor = 'w', linewidth = 1.5, zorder=2)
+      wheel2 = Circle((x+0.085, -0.055), radius=0.035, edgecolor='k', facecolor = 'w', linewidth = 1.5, zorder=2)
       line_collection.append(wheel2); plt.gca().add_patch(wheel2)
       
       return line_collection
@@ -111,10 +111,14 @@ class CartPendulumSystem:
   def get_sensor_state(self):
     return self.position_sensor.get_reading(self.state[0]), self.angle_sensor.get_reading(self.state[2])
   
-  def get_linearized_matrices(self):
+  def get_linearized_matrices(self, single_input=True):
       """
       Returns linearized A and B matrices for cart-pendulum system
       around upright equilibrium (theta=0)
+
+      Args:
+          single_input: If True, returns B with only force input (4x1).
+                       If False, returns B with both force and torque inputs (4x2).
       """
       A = np.array([
           [0,    1,                    0,                  0],
@@ -123,12 +127,19 @@ class CartPendulumSystem:
           [0,    0,  (self.M+self.m)*self.g/(self.M*self.L), -(self.M+self.m)*self.c/(self.m*self.M*self.L**2)]
       ])
 
-      B = np.array([
+      B_full = np.array([
           [0,          0],
           [1/self.M,    -1/(self.M*self.L)],
           [0,          0],
           [-1/(self.M*self.L), (self.M+self.m)/(self.m*self.M*self.L**2)]
       ])
+
+      if single_input:
+          # Return only force input column (for control)
+          B = B_full[:, 0:1]
+      else:
+          # Return both force and torque inputs
+          B = B_full
 
       return A, B
 
