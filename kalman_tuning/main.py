@@ -30,17 +30,17 @@ R_fixed = np.array([
 
 # Initial guess for process noise (log-space)
 x0 = np.log([
-    1e-6,  # cart position
-    1e-6,  # cart velocity
-    1e-4,  # pendulum angle
-    1e-4   # pendulum angular velocity
+    1,  # cart position
+    1,  # cart velocity
+    1e2,  # pendulum angle
+    1e2   # pendulum angular velocity
 ])
 
 
 def to_qr(x):
     q = np.exp(x)              # enforce positivity
 
-    Q_min = np.diag([1e-6, 1e-6, 1e-6, 1e-4])
+    Q_min = np.diag([1, 1, 1, 1])
     Q = np.diag(q)
     Q = np.maximum(Q, Q_min)
 

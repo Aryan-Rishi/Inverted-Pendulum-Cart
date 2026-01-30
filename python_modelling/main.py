@@ -24,8 +24,6 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from system_controller.state_estimator import ExtendedKalmanObserver as Observer
 from system_controller.state_estimator import BasicObserver as BasicObserver
 
-save_to_file = True
-
 # Global storage for control history
 control_history = []
 state_history = []
@@ -123,6 +121,7 @@ if __name__ == "__main__":
     default = list(config.missions.keys())[0]
     args.mission = default
     print(f"No mission specified - defaulting to {default}")
+  mission = config.missions[args.mission]
   
   # Only import the controller we actually need
   if args.controller == 'LQR':
@@ -135,8 +134,6 @@ if __name__ == "__main__":
     from system_controller.pole_placement_controller import PolePlacementController as Controller
   else:
     raise Exception("Invalid controller specified")
-
-  mission = config.missions[args.mission]
 
   system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, 
                               position_sensor = MockSensor(noise=False, magnitude=0.05),
