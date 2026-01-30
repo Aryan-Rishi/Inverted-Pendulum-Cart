@@ -5,10 +5,12 @@ from copy import copy
 from typing import get_args
 import time
 
-from matplotlib.patches import FancyArrow
 import matplotlib.pyplot as plt
+
+from matplotlib.patches import FancyArrow, Circle
 import matplotlib.animation as anim
 from matplotlib.lines import Line2D
+
 import numpy as np
 
 from src.pend_system import CartPendulumSystem
@@ -34,11 +36,12 @@ current_sim_time = 0.0
 
 controller_update_times = []
 
+plot_outputs = False
 
 impulse_step_persistence = 100
 last_impulse = 0
 
-def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | BasicObserver | None, render : list[Line2D | FancyArrow], 
+def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | BasicObserver | None, render : list[Line2D | FancyArrow | Circle], 
                         disturbance_model : PendulumDisturbanceModel | None, target_postion : float):
   global current_sim_time, control_history, time_history, last_impulse
       
@@ -70,12 +73,12 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
       x_start = -100; x_diff = -100; y_start = -100
       no_update = False
       if applied_force != 0:
-        x_start = system.state[0] - 0.2*np.sign(applied_force)
+        x_start = system.state[0] - 0.25*np.sign(applied_force)
         x_diff = 0.1*np.sign(applied_force)
         y_start = -0.025
         last_impulse = impulse_step_persistence
       elif applied_torque != 0:
-        x_start = system.state[0] - 0.2*np.sign(applied_torque)
+        x_start = system.state[0] - 0.15*np.sign(applied_torque)
         x_diff = 0.1*np.sign(applied_torque)
         y_start = system.L
         last_impulse = impulse_step_persistence
@@ -85,10 +88,10 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
           last_impulse -= 1
           no_update = True
 
-      if not no_update and len(render) < 3:
+      if not no_update and not isinstance(render[-1], FancyArrow):
         render.append(plt.arrow(x_start,y_start,x_diff,0,head_width=0.02))
-      elif not no_update and isinstance(render[2],FancyArrow):
-        render[2].set_data(x = x_start,y = y_start,dx = x_diff,dy = 0)
+      elif not no_update and isinstance(render[-1],FancyArrow):
+        render[-1].set_data(x = x_start,y = y_start,dx = x_diff,dy = 0)
     else:
       system.step(config.sim_timestep, control_signal)
     
@@ -152,7 +155,7 @@ if __name__ == "__main__":
 
   fig, ax = plt.subplots(1,1)
   ax.set_aspect("equal")
-  ax.set_xlim(-0.5,mission.target_position + 0.5); ax.set_ylim(-0.1,1)
+  ax.set_xlim(-0.75,mission.target_position + 0.75); ax.set_ylim(-0.09,1)
 
   render = system.render() # Initialise render object
   disturbance_model = PendulumDisturbanceModel(config.input_disturbance_torque, config.input_disturbance_force, 
@@ -178,42 +181,43 @@ if __name__ == "__main__":
     except Exception as e:
       print(f"❌ Failed to save animation: {e}")
   
-  # Plot Control Signal
-  plt.figure(figsize=(10, 5))
-  plt.plot(time_history, control_history, label='Control Signal (u)')
-  plt.title(f"Control Signal over Time ({controller_name})")
-  plt.xlabel("Time (s)"); plt.ylabel("Force (N)")
-  plt.grid(True); plt.legend()
-  plt.savefig(f'outputs/control_signal_{controller_name}.png')
-  print(f"✅ Control signal plot saved to control_signal_{controller_name}.png")
+  if plot_outputs: 
+    # Plot Control Signal
+    plt.figure(figsize=(10, 5))
+    plt.plot(time_history, control_history, label='Control Signal (u)')
+    plt.title(f"Control Signal over Time ({controller_name})")
+    plt.xlabel("Time (s)"); plt.ylabel("Force (N)")
+    plt.grid(True); plt.legend()
+    plt.savefig(f'outputs/control_signal_{controller_name}.png')
+    print(f"✅ Control signal plot saved to control_signal_{controller_name}.png")
 
-  plt.figure(figsize=(10, 10))
-  np_state_history = np.array(state_history)
-  np_true_state_history = np.array(true_state_history)
-  plt.subplot(2,1,1)
-  plt.plot(time_history, np_state_history[:,0], label='x (est)')
-  plt.plot(time_history, np_state_history[:,1], label='x_dot (est)')
-  plt.plot(time_history, np_true_state_history[:,0], '--', label='x')
-  plt.plot(time_history, np_true_state_history[:,1], '--', label='x_dot')
-  plt.xlabel("Time (s)"); plt.ylabel("(m)"); plt.grid(True); plt.legend()
-  plt.title(f"Positional state estimation over time ({controller_name}) (noised sensor)")
+    plt.figure(figsize=(10, 10))
+    np_state_history = np.array(state_history)
+    np_true_state_history = np.array(true_state_history)
+    plt.subplot(2,1,1)
+    plt.plot(time_history, np_state_history[:,0], label='x (est)')
+    plt.plot(time_history, np_state_history[:,1], label='x_dot (est)')
+    plt.plot(time_history, np_true_state_history[:,0], '--', label='x')
+    plt.plot(time_history, np_true_state_history[:,1], '--', label='x_dot')
+    plt.xlabel("Time (s)"); plt.ylabel("(m)"); plt.grid(True); plt.legend()
+    plt.title(f"Positional state estimation over time ({controller_name}) (noised sensor)")
 
-  plt.subplot(2,1,2)
-  plt.plot(time_history, np_state_history[:,2], label='theta (est)')
-  plt.plot(time_history, np_state_history[:,3], label='theta_dot (est)')
-  plt.plot(time_history, np_true_state_history[:,2], '--', label='theta')
-  plt.plot(time_history, np_true_state_history[:,3], '--', label='theta_dot')
-  plt.xlabel("Time (s)"); plt.ylabel("(rads)"); plt.grid(True); plt.legend()
+    plt.subplot(2,1,2)
+    plt.plot(time_history, np_state_history[:,2], label='theta (est)')
+    plt.plot(time_history, np_state_history[:,3], label='theta_dot (est)')
+    plt.plot(time_history, np_true_state_history[:,2], '--', label='theta')
+    plt.plot(time_history, np_true_state_history[:,3], '--', label='theta_dot')
+    plt.xlabel("Time (s)"); plt.ylabel("(rads)"); plt.grid(True); plt.legend()
 
-  np_state_history = np.array(sensor_state_history)
-  plt.plot(time_history, np_state_history[:,1], ':', label='sensor')
+    # np_state_history = np.array(sensor_state_history)
+    # plt.plot(time_history, np_state_history[:,1], ':', label='sensor')
 
-  plt.title(f"Angle state estimation over time ({controller_name}) (quantised sensor)")
-  plt.grid(True); plt.legend()
-  plt.tight_layout()
-  plt.savefig(f'outputs/behaviour_{controller_name}.png')
-  print(f"✅ Behaviour plot saved to behaviour_{controller_name}.png")
+    plt.title(f"Angle state estimation over time ({controller_name}) (quantised sensor)")
+    plt.grid(True); plt.legend()
+    plt.tight_layout()
+    plt.savefig(f'outputs/behaviour_{controller_name}.png')
+    print(f"✅ Behaviour plot saved to behaviour_{controller_name}.png")
 
-  print(f"{controller_name}: Average controller timestep: {np.mean(controller_update_times)}ns")
+    print(f"{controller_name}: Average controller timestep: {np.mean(controller_update_times)}ns")
 
-  plt.show()
+    plt.show()

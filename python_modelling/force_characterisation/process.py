@@ -26,7 +26,7 @@ if __name__ == "__main__":
   symbols = ['x','o','+','*','s']
 
   for key, axis_label, c in [('cart_mass', 'Cart Mass (kg)', 'tab:blue'), 
-                        ('pend_len', 'Pendulum Mass (kg)', 'tab:orange'), 
+                        ('pend_len', 'Pendulum Length (m)', 'tab:orange'), 
                         ('starting_angle', 'Starting Angle (rads)', 'tab:green')]:
     all_keys = list(filter(lambda x : key in x, max_signal_data.keys()))
     

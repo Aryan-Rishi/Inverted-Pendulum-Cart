@@ -1,11 +1,13 @@
-from matplotlib.patches import FancyArrow
 import numpy as np
 from scipy.integrate import odeint
 import casadi as ca
 
-from matplotlib.lines import Line2D
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
+from matplotlib.patches import FancyArrow, Circle
 
+import os,sys
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 from python_modelling.src.mock_sensor import MockSensor
 
 class CartPendulumSystem:
@@ -64,21 +66,46 @@ class CartPendulumSystem:
     self.state = odeint(self.dxdt,self.state, [self._t, self._t+dt], tfirst=True, args=(F,T,))[-1]
     self._t += dt
 
-  def render(self, line_collection : list[Line2D | FancyArrow] | None = None):
+  def render(self, line_collection : list[Line2D | FancyArrow | Circle] | None = None):
     x = self.state[0]
     thet = self.state[2]
 
-    if line_collection and isinstance(line_collection[0], Line2D) and isinstance(line_collection[1], Line2D):
-      line_collection[0].set_data([x-0.05,x+0.05,x+0.05,x-0.05,x-0.05],[0,0,-0.05,-0.05,0])
-      line_collection[1].set_data([x,x+np.sin(thet)*self.L],[0,np.cos(thet)*self.L])
+    if line_collection:
+      if isinstance(line_collection[0], Line2D):
+        line_collection[0].set_data([x-0.075,x+0.075,x+0.075,x-0.075,x-0.075],[-0.025,-0.025,-0.035,-0.035,-0.025])
+      if isinstance(line_collection[1], Line2D):
+        line_collection[1].set_data([x,x+np.sin(thet)*self.L],[0,np.cos(thet)*self.L])
+      if isinstance(line_collection[2], Line2D):
+        line_collection[2].set_data([x-0.025, x-0.015, x+0.015, x+0.025],[-0.025, 0.02, 0.02, -0.025])
+      
+        
+      if isinstance(line_collection[3], Circle):
+        line_collection[3].set_center((x+np.sin(thet)*self.L,np.cos(thet)*self.L))
+      if isinstance(line_collection[4], Circle):
+        line_collection[4].set_center((x, 0))
+      if isinstance(line_collection[5], Circle):
+        line_collection[5].set_center((x-0.06, -0.055))
+      if isinstance(line_collection[6], Circle):
+        line_collection[6].set_center((x+0.06, -0.055))
 
       return line_collection
 
     else:
       line_collection = []
 
-      line_collection.extend(plt.plot([x-0.05,x+0.05,x+0.05,x-0.05,x-0.05],[0,0,-0.05,-0.05,0],'k'))
-      line_collection.extend(plt.plot([x,x+np.sin(thet)*self.L],[0,np.cos(thet)*self.L],'r'))
+      line_collection.extend(plt.plot([x-0.075,x+0.075,x+0.075,x-0.075,x-0.075],[-0.025,-0.025,-0.035,-0.035,-0.025],'k'))
+      line_collection.extend(plt.plot([x,x+np.sin(thet)*self.L],[0,np.cos(thet)*self.L],'k'))
+      line_collection.extend(plt.plot([x-0.025, x-0.015, x+0.015, x+0.025],[-0.025, 0.02, 0.02, -0.025],'k'))
+      pend_mass = Circle((x+np.sin(thet)*self.L,np.cos(thet)*self.L), radius=0.015, edgecolor='k', facecolor = 'w', zorder=2)
+      line_collection.append(pend_mass); plt.gca().add_patch(pend_mass)
+      pend_pivot = Circle((x, 0), radius=0.0075, color='k')
+      line_collection.append(pend_pivot); plt.gca().add_patch(pend_pivot)
+      
+      wheel1 = Circle((x-0.065, -0.055), radius=0.035, edgecolor='k', facecolor = 'w', linewidth = 1.5, zorder=2)
+      line_collection.append(wheel1); plt.gca().add_patch(wheel1)
+      wheel2 = Circle((x+0.065, -0.055), radius=0.035, edgecolor='k', facecolor = 'w', linewidth = 1.5, zorder=2)
+      line_collection.append(wheel2); plt.gca().add_patch(wheel2)
+      
       return line_collection
   
   def get_sensor_state(self):
