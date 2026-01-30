@@ -6,7 +6,7 @@ import casadi as ca
 from matplotlib.lines import Line2D
 import matplotlib.pyplot as plt
 
-from src.mock_sensor import MockSensor
+from python_modelling.src.mock_sensor import MockSensor
 
 class CartPendulumSystem:
   g = 9.81
