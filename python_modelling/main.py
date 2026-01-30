@@ -139,7 +139,7 @@ if __name__ == "__main__":
     raise Exception("Invalid controller specified")
 
   system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, 
-                              position_sensor = MockSensor(noise=False, magnitude=0.05),
+                              position_sensor = MockSensor(noise=True, magnitude=0.02),
                               angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000, bias_resolution = True)) # 1000CPR sensor
   system.init([0,0,mission.starting_angle / 180 * np.pi,0])
 
@@ -149,8 +149,8 @@ if __name__ == "__main__":
                 [0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 5.95601388e-00]])
   R = np.array([[1.00000000e+06, 0.00000000e+00],
                 [0.00000000e+00, 3.28986813e+02]])
-  estimator = Observer(system, config.sim_timestep, Q, R)
-  # estimator = BasicObserver([0, 5*np.pi/180])
+  # estimator = Observer(system, config.sim_timestep, Q, R)
+  estimator = None
   controller = Controller()
 
   fig, ax = plt.subplots(1,1, figsize=(8 + 4*abs(mission.target_position),6))
@@ -194,28 +194,40 @@ if __name__ == "__main__":
   np_state_history = np.array(state_history)
   np_true_state_history = np.array(true_state_history)
   plt.subplot(2,1,1)
-  plt.plot(time_history, np_state_history[:,0], label='x (est)')
-  plt.plot(time_history, np_state_history[:,1], label='x_dot (est)')
-  plt.plot(time_history, np_true_state_history[:,0], '--', label='x')
-  plt.plot(time_history, np_true_state_history[:,1], '--', label='x_dot')
+  plt.plot(time_history, np_state_history[:,0], label='x' + (' (est)' if estimator is not None else ""))
+  plt.plot(time_history, np_state_history[:,1], label='x_dot' + (' (est)' if estimator is not None else ""))
+  if estimator is not None:
+    plt.plot(time_history, np_true_state_history[:,0], '--', label='x')
+    plt.plot(time_history, np_true_state_history[:,1], '--', label='x_dot')
   plt.xlabel("Time (s)"); plt.ylabel("(m)"); plt.grid(True); plt.legend()
-  plt.title(f"Positional state estimation over time ({controller_name}) (noised sensor)")
+  plt.title(f"Positional state estimation over time ({controller_name})")
 
   plt.subplot(2,1,2)
-  plt.plot(time_history, np_state_history[:,2], label='theta (est)')
-  plt.plot(time_history, np_state_history[:,3], label='theta_dot (est)')
-  plt.plot(time_history, np_true_state_history[:,2], '--', label='theta')
-  plt.plot(time_history, np_true_state_history[:,3], '--', label='theta_dot')
+  plt.plot(time_history, np_state_history[:,2], label='theta' + (' (est)' if estimator is not None else ""))
+  plt.plot(time_history, np_state_history[:,3], label='theta_dot' + (' (est)' if estimator is not None else ""))
+  if estimator is not None:
+    plt.plot(time_history, np_true_state_history[:,2], '--', label='theta')
+    plt.plot(time_history, np_true_state_history[:,3], '--', label='theta_dot')
   plt.xlabel("Time (s)"); plt.ylabel("(rads)"); plt.grid(True); plt.legend()
 
-  # np_state_history = np.array(sensor_state_history)
-  # plt.plot(time_history, np_state_history[:,1], ':', label='sensor')
-
-  plt.title(f"Angle state estimation over time ({controller_name}) (quantised sensor)")
+  plt.title(f"Angle state estimation over time ({controller_name})")
   plt.grid(True); plt.legend()
   plt.tight_layout()
   plt.savefig(f'outputs/behaviour_{controller_name}.png')
   print(f"✅ Behaviour plot saved to behaviour_{controller_name}.png")
+  
+  if estimator is not None:
+    plt.figure(figsize=(10, 10))
+    plt.subplot(2,1,1)
+    plt.plot(time_history, np.array(sensor_state_history)[:,0])
+    plt.xlabel("Time (s)"); plt.ylabel("(m)"); plt.grid(True); plt.title(f"Position encoder")
+    plt.subplot(2,1,2)
+    plt.plot(time_history, np.array(sensor_state_history)[:,1])
+    plt.xlabel("Time (s)"); plt.ylabel("(rads)"); plt.grid(True); plt.title(f"Angle encoder")
+    
+    plt.grid(True); plt.tight_layout()
+    plt.savefig(f'outputs/sensor_{controller_name}.png')
+    print(f"✅ Sensor plot saved to sensor_{controller_name}.png")
 
   print(f"{controller_name}: Average controller timestep: {np.mean(controller_update_times)}ns")
 
