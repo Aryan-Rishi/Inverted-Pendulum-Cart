@@ -45,17 +45,23 @@ class ExtendedKalmanObserver():
     self._state = self.system.state
     self.covariance = np.eye(self.system_size)*0.1
     
-  def update(self, measurement : np.ndarray):
-    # Update for after controller runs where predict is run
-    
-    # Update (correct readings)
-    measurement_residual = measurement - self.system.H @ self._state # Take only the measurable components of the state
-    covariance_residual = self.system.H@self.covariance@self.system.H.T + self.Rk
+  def update(self, measurement: np.ndarray, return_innovation: bool = False):
+    # Innovation
+    innovation = measurement - self.system.H @ self._state # Take only the measurable components of the state
+    # Covariance
+    S = self.system.H @ self.covariance @ self.system.H.T + self.Rk
 
-    kalman_gain = self.covariance@self.system.H.T@np.linalg.inv(covariance_residual)
+    # Kalman gain
+    K = self.covariance @ self.system.H.T @ np.linalg.inv(S)
 
-    self._state = self._state + kalman_gain@measurement_residual
-    self.covariance = (np.eye(self.system_size) - kalman_gain@self.system.H)@self.covariance
+    # State update
+    self._state = self._state + K @ innovation
+    self.covariance = (np.eye(self.system_size) - K @ self.system.H) @ self.covariance @ (np.eye(self.system_size) - K @ self.system.H).T + K @ self.Rk @ K.T
+
+    if return_innovation:
+        return innovation, S
+    else: return None, None
+
 
   def predict(self, u : np.ndarray):
     # Predict next state based on current state and control input

@@ -1,12 +1,14 @@
-from matplotlib.patches import FancyArrow
 import numpy as np
 from scipy.integrate import odeint
 import casadi as ca
 
-from matplotlib.lines import Line2D
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
+from matplotlib.patches import FancyArrow, Circle
 
-from src.mock_sensor import MockSensor
+import os,sys
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
+from python_modelling.src.mock_sensor import MockSensor
 
 class CartPendulumSystem:
   g = 9.81
@@ -87,26 +89,82 @@ class CartPendulumSystem:
     self.state = odeint(self.dxdt,self.state, [self._t, self._t+dt], tfirst=True, args=(F,T,))[-1]
     self._t += dt
 
-  def render(self, line_collection : list[Line2D | FancyArrow] | None = None):
+  def render(self, line_collection : list[Line2D | FancyArrow | Circle] | None = None):
     x = self.state[0]
     thet = self.state[2]
 
-    if line_collection and isinstance(line_collection[0], Line2D) and isinstance(line_collection[1], Line2D):
-      line_collection[0].set_data([x-0.05,x+0.05,x+0.05,x-0.05,x-0.05],[0,0,-0.05,-0.05,0])
-      line_collection[1].set_data([x,x+np.sin(thet)*self.L],[0,np.cos(thet)*self.L])
+    if line_collection:
+      if isinstance(line_collection[0], Line2D):
+        line_collection[0].set_data([x-0.1,x+0.1,x+0.1,x-0.1,x-0.1],[-0.025,-0.025,-0.035,-0.035,-0.025])
+      if isinstance(line_collection[1], Line2D):
+        line_collection[1].set_data([x,x+np.sin(thet)*self.L],[0,np.cos(thet)*self.L])
+      if isinstance(line_collection[2], Line2D):
+        line_collection[2].set_data([x-0.025, x-0.015, x+0.015, x+0.025],[-0.025, 0.02, 0.02, -0.025])
+      
+        
+      if isinstance(line_collection[3], Circle):
+        line_collection[3].set_center((x+np.sin(thet)*self.L,np.cos(thet)*self.L))
+      if isinstance(line_collection[4], Circle):
+        line_collection[4].set_center((x, 0))
+      if isinstance(line_collection[5], Circle):
+        line_collection[5].set_center((x-0.085, -0.055))
+      if isinstance(line_collection[6], Circle):
+        line_collection[6].set_center((x+0.085, -0.055))
 
       return line_collection
 
     else:
       line_collection = []
 
-      line_collection.extend(plt.plot([x-0.05,x+0.05,x+0.05,x-0.05,x-0.05],[0,0,-0.05,-0.05,0],'k'))
-      line_collection.extend(plt.plot([x,x+np.sin(thet)*self.L],[0,np.cos(thet)*self.L],'r'))
+      line_collection.extend(plt.plot([x-0.1,x+0.1,x+0.1,x-0.1,x-0.1],[-0.025,-0.025,-0.035,-0.035,-0.025],'k'))
+      line_collection.extend(plt.plot([x,x+np.sin(thet)*self.L],[0,np.cos(thet)*self.L],'k'))
+      line_collection.extend(plt.plot([x-0.025, x-0.015, x+0.015, x+0.025],[-0.025, 0.02, 0.02, -0.025],'k'))
+      pend_mass = Circle((x+np.sin(thet)*self.L,np.cos(thet)*self.L), radius=0.015, edgecolor='k', facecolor = 'w', zorder=2)
+      line_collection.append(pend_mass); plt.gca().add_patch(pend_mass)
+      pend_pivot = Circle((x, 0), radius=0.0075, color='k')
+      line_collection.append(pend_pivot); plt.gca().add_patch(pend_pivot)
+      
+      wheel1 = Circle((x-0.085, -0.055), radius=0.035, edgecolor='k', facecolor = 'w', linewidth = 1.5, zorder=2)
+      line_collection.append(wheel1); plt.gca().add_patch(wheel1)
+      wheel2 = Circle((x+0.085, -0.055), radius=0.035, edgecolor='k', facecolor = 'w', linewidth = 1.5, zorder=2)
+      line_collection.append(wheel2); plt.gca().add_patch(wheel2)
+      
       return line_collection
   
   def get_sensor_state(self):
     return self.position_sensor.get_reading(self.state[0]), self.angle_sensor.get_reading(self.state[2])
   
+  def get_linearized_matrices(self, single_input=True):
+      """
+      Returns linearized A and B matrices for cart-pendulum system
+      around upright equilibrium (theta=0)
+
+      Args:
+          single_input: If True, returns B with only force input (4x1).
+                       If False, returns B with both force and torque inputs (4x2).
+      """
+      A = np.array([
+          [0,    1,                    0,                  0],
+          [0,    0,                -self.m*self.g/self.M,           self.c/(self.M*self.L)],
+          [0,    0,                    0,                  1],
+          [0,    0,  (self.M+self.m)*self.g/(self.M*self.L), -(self.M+self.m)*self.c/(self.m*self.M*self.L**2)]
+      ])
+
+      B_full = np.array([
+          [0,          0],
+          [1/self.M,    -1/(self.M*self.L)],
+          [0,          0],
+          [-1/(self.M*self.L), (self.M+self.m)/(self.m*self.M*self.L**2)]
+      ])
+
+      if single_input:
+          # Return only force input column (for control)
+          B = B_full[:, 0:1]
+      else:
+          # Return both force and torque inputs
+          B = B_full
+
+      return A, B
 
   ### Jacobian calculations for EKF
 

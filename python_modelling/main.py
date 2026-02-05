@@ -5,10 +5,12 @@ from copy import copy
 from typing import get_args
 import time
 
-from matplotlib.patches import FancyArrow
 import matplotlib.pyplot as plt
+
+from matplotlib.patches import FancyArrow, Circle
 import matplotlib.animation as anim
 from matplotlib.lines import Line2D
+
 import numpy as np
 
 from src.pend_system import CartPendulumSystem
@@ -24,8 +26,6 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from system_controller.state_estimator import ExtendedKalmanObserver as Observer
 from system_controller.state_estimator import BasicObserver as BasicObserver
 
-save_to_file = True
-
 # Global storage for control history
 control_history = []
 state_history = []
@@ -36,11 +36,12 @@ current_sim_time = 0.0
 
 controller_update_times = []
 
+plot_outputs = False
 
 impulse_step_persistence = 100
 last_impulse = 0
 
-def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | BasicObserver | None, render : list[Line2D | FancyArrow], 
+def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | BasicObserver | None, render : list[Line2D | FancyArrow | Circle], 
                         disturbance_model : PendulumDisturbanceModel | None, target_postion : float):
   global current_sim_time, control_history, time_history, last_impulse
       
@@ -72,12 +73,12 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
       x_start = -100; x_diff = -100; y_start = -100
       no_update = False
       if applied_force != 0:
-        x_start = system.state[0] - 0.2*np.sign(applied_force)
+        x_start = system.state[0] - 0.25*np.sign(applied_force)
         x_diff = 0.1*np.sign(applied_force)
         y_start = -0.025
         last_impulse = impulse_step_persistence
       elif applied_torque != 0:
-        x_start = system.state[0] - 0.2*np.sign(applied_torque)
+        x_start = system.state[0] - 0.15*np.sign(applied_torque)
         x_diff = 0.1*np.sign(applied_torque)
         y_start = system.L
         last_impulse = impulse_step_persistence
@@ -87,10 +88,10 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
           last_impulse -= 1
           no_update = True
 
-      if not no_update and len(render) < 3:
+      if not no_update and not isinstance(render[-1], FancyArrow):
         render.append(plt.arrow(x_start,y_start,x_diff,0,head_width=0.02))
-      elif not no_update and isinstance(render[2],FancyArrow):
-        render[2].set_data(x = x_start,y = y_start,dx = x_diff,dy = 0)
+      elif not no_update and isinstance(render[-1],FancyArrow):
+        render[-1].set_data(x = x_start,y = y_start,dx = x_diff,dy = 0)
     else:
       system.step(config.sim_timestep, control_signal)
     
@@ -99,7 +100,7 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
     time_history.append(current_sim_time)
     current_sim_time += config.sim_timestep
 
-  return system.render(render)
+  return system.render(render) if render else []
 
 
 if __name__ == "__main__":
@@ -123,6 +124,7 @@ if __name__ == "__main__":
     default = list(config.missions.keys())[0]
     args.mission = default
     print(f"No mission specified - defaulting to {default}")
+  mission = config.missions[args.mission]
   
   # Only import the controller we actually need
   if args.controller == 'LQR':
@@ -136,36 +138,24 @@ if __name__ == "__main__":
   else:
     raise Exception("Invalid controller specified")
 
-  mission = config.missions[args.mission]
-
-  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, motor_gearbox = 34.1, wheel_radius = 0.035,
-                              position_sensor = MockSensor(noise=True, magnitude=0.05),
-                              angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000)) # 1000CPR sensor
+  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, 
+                              position_sensor = MockSensor(noise=True, magnitude=0.02),
+                              angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000, bias_resolution = True)) # 1000CPR sensor
   system.init([0,0,mission.starting_angle / 180 * np.pi,0])
 
-  # Q = np.array([
-  #   [1, 0,   0,   0],
-  #   [0, 0.4, 0,   0],
-  #   [0, 0,   1e-6, 0],
-  #   [0, 0,   0,   0.2]
-  # ])
-  # R = np.array([
-  #   [0.1, 0],
-  #   [0,   5e3]
-  # ])
-  Q = np.array([[9.48764727e-06, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
-                [0.00000000e+00, 3.67835076e-10, 0.00000000e+00, 0.00000000e+00],
-                [0.00000000e+00, 0.00000000e+00, 6.76380213e-08, 0.00000000e+00],
-                [0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 5.95601388e-06]])
-  R = np.array([[1.00000000e+00, 0.00000000e+00],
-                [0.00000000e+00, 3.28986813e-06]])
-  estimator = Observer(system, config.sim_timestep, Q, R)
-  # estimator = BasicObserver([0, 5*np.pi/180])
+  Q = np.array([[9.48764727e-00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
+                [0.00000000e+00, 3.67835076e-04, 0.00000000e+00, 0.00000000e+00],
+                [0.00000000e+00, 0.00000000e+00, 6.76380213e-02, 0.00000000e+00],
+                [0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 5.95601388e-00]])
+  R = np.array([[1.00000000e+06, 0.00000000e+00],
+                [0.00000000e+00, 3.28986813e+02]])
+  # estimator = Observer(system, config.sim_timestep, Q, R)
+  estimator = None
   controller = Controller()
 
-  fig, ax = plt.subplots(1,1)
+  fig, ax = plt.subplots(1,1, figsize=(8 + 4*abs(mission.target_position),6))
   ax.set_aspect("equal")
-  ax.set_xlim(-0.5,mission.target_position + 0.5); ax.set_ylim(-0.1,1)
+  ax.set_xlim(-0.75,mission.target_position + 0.75); ax.set_ylim(-0.09,1)
 
   render = system.render() # Initialise render object
   disturbance_model = PendulumDisturbanceModel(config.input_disturbance_torque, config.input_disturbance_force, 
@@ -190,7 +180,7 @@ if __name__ == "__main__":
       print(f"✅ Animation saved to simulation_{controller_name}.gif")
     except Exception as e:
       print(f"❌ Failed to save animation: {e}")
-  
+   
   # Plot Control Signal
   plt.figure(figsize=(10, 5))
   plt.plot(time_history, control_history, label='Control Signal (u)')
@@ -204,29 +194,43 @@ if __name__ == "__main__":
   np_state_history = np.array(state_history)
   np_true_state_history = np.array(true_state_history)
   plt.subplot(2,1,1)
-  plt.plot(time_history, np_state_history[:,0], label='x (est)')
-  plt.plot(time_history, np_state_history[:,1], label='x_dot (est)')
-  plt.plot(time_history, np_true_state_history[:,0], '--', label='x')
-  plt.plot(time_history, np_true_state_history[:,1], '--', label='x_dot')
+  plt.plot(time_history, np_state_history[:,0], label='x' + (' (est)' if estimator is not None else ""))
+  plt.plot(time_history, np_state_history[:,1], label='x_dot' + (' (est)' if estimator is not None else ""))
+  if estimator is not None:
+    plt.plot(time_history, np_true_state_history[:,0], '--', label='x')
+    plt.plot(time_history, np_true_state_history[:,1], '--', label='x_dot')
   plt.xlabel("Time (s)"); plt.ylabel("(m)"); plt.grid(True); plt.legend()
-  plt.title(f"Positional state estimation over time ({controller_name}) (noised sensor)")
+  plt.title(f"Positional state estimation over time ({controller_name})")
 
   plt.subplot(2,1,2)
-  plt.plot(time_history, np_state_history[:,2], label='theta (est)')
-  plt.plot(time_history, np_state_history[:,3], label='theta_dot (est)')
-  plt.plot(time_history, np_true_state_history[:,2], '--', label='theta')
-  plt.plot(time_history, np_true_state_history[:,3], '--', label='theta_dot')
+  plt.plot(time_history, np_state_history[:,2], label='theta' + (' (est)' if estimator is not None else ""))
+  plt.plot(time_history, np_state_history[:,3], label='theta_dot' + (' (est)' if estimator is not None else ""))
+  if estimator is not None:
+    plt.plot(time_history, np_true_state_history[:,2], '--', label='theta')
+    plt.plot(time_history, np_true_state_history[:,3], '--', label='theta_dot')
   plt.xlabel("Time (s)"); plt.ylabel("(rads)"); plt.grid(True); plt.legend()
 
-  # np_state_history = np.array(sensor_state_history)
-  # plt.plot(time_history, np_state_history[:,1], ':', label='sensor')
-
-  plt.title(f"Angle state estimation over time ({controller_name}) (quantised sensor)")
+  plt.title(f"Angle state estimation over time ({controller_name})")
   plt.grid(True); plt.legend()
   plt.tight_layout()
   plt.savefig(f'outputs/behaviour_{controller_name}.png')
   print(f"✅ Behaviour plot saved to behaviour_{controller_name}.png")
+  
+  if estimator is not None:
+    plt.figure(figsize=(10, 10))
+    plt.subplot(2,1,1)
+    plt.plot(time_history, np.array(sensor_state_history)[:,0])
+    plt.xlabel("Time (s)"); plt.ylabel("(m)"); plt.grid(True); plt.title(f"Position encoder")
+    plt.subplot(2,1,2)
+    plt.plot(time_history, np.array(sensor_state_history)[:,1])
+    plt.xlabel("Time (s)"); plt.ylabel("(rads)"); plt.grid(True); plt.title(f"Angle encoder")
+    
+    plt.grid(True); plt.tight_layout()
+    plt.savefig(f'outputs/sensor_{controller_name}.png')
+    print(f"✅ Sensor plot saved to sensor_{controller_name}.png")
 
   print(f"{controller_name}: Average controller timestep: {np.mean(controller_update_times)}ns")
 
-  plt.show()
+  if plot_outputs:
+    plt.close(fig)
+    plt.show()
