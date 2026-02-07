@@ -19,3 +19,15 @@ class LQRController:
         x_vec = np.array(x).reshape(-1, 1)
         u = -self.K @ x_vec
         return float(u[0, 0])
+    
+def calc_lqr(A : np.ndarray, B : np.ndarray) -> np.ndarray:
+  # Default Q and R (Identity-based)
+  Q = np.eye(A.shape[0])
+  R = np.eye(B.shape[1])
+
+  # Solve LQR (Algebraic Riccati Equation)
+  K_matrix = scipy.linalg.solve_continuous_are(A, B, Q, R)
+  # Gain K = inv(R) * B.T * P
+  P = K_matrix
+  K_gain = np.linalg.inv(R) @ B.T @ P
+  return K_gain

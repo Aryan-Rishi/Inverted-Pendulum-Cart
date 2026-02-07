@@ -73,7 +73,7 @@ def characterise():
         system = CartPendulumSystem(**params, **permanent_system_params)
         system.init([0,0,default_starting_angle * np.pi/180,0])
       c = Controller()
-      c.K = calc_lqr(*system.get_linearized_matrices())
+      c.K = calc_lqr(*system.get_linearised_matrices_single_input())
         
       global frame_num
       control_history.clear(); frame_num = 0; # Reset
