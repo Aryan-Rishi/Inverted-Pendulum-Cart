@@ -42,10 +42,22 @@ class CartPendulumSystem:
     self.c = pend_damp
     self.I = pend_inertia
 
-    self.m_Ke = np.array(motor_k_emf) if isinstance(motor_k_emf, list) else np.array([motor_k_emf])
-    self.m_Kt = np.array(motor_k_torque) if isinstance(motor_k_torque, list) else np.array([motor_k_torque])
-    self.m_L = np.array(motor_inductance) if isinstance(motor_inductance, list) else np.array([motor_inductance])
-    self.m_R = np.array(motor_resistance) if isinstance(motor_resistance, list) else np.array([motor_resistance])
+    # Check if we're in symbolic mode
+    is_symbolic = isinstance(cart_mass, sp.Basic)
+
+    if is_symbolic:
+      # Keep symbolic parameters as-is
+      self.m_Ke = motor_k_emf if isinstance(motor_k_emf, list) else motor_k_emf
+      self.m_Kt = motor_k_torque if isinstance(motor_k_torque, list) else motor_k_torque
+      self.m_L = motor_inductance if isinstance(motor_inductance, list) else motor_inductance
+      self.m_R = motor_resistance if isinstance(motor_resistance, list) else motor_resistance
+    else:
+      # Numeric mode: convert to numpy arrays
+      self.m_Ke = np.array(motor_k_emf) if isinstance(motor_k_emf, list) else np.array([motor_k_emf])
+      self.m_Kt = np.array(motor_k_torque) if isinstance(motor_k_torque, list) else np.array([motor_k_torque])
+      self.m_L = np.array(motor_inductance) if isinstance(motor_inductance, list) else np.array([motor_inductance])
+      self.m_R = np.array(motor_resistance) if isinstance(motor_resistance, list) else np.array([motor_resistance])
+
     self.m_G = motor_gearbox
     self.r = wheel_radius
     
@@ -53,48 +65,111 @@ class CartPendulumSystem:
 
     if ts > 0:
       self.J = self.calculate_jacobian(ts)
-      self.H = np.array([[1,0,0,0,0],[0,0,1,0,0]])
+      state_dim = 4 + self.motor_count
+      self.H = np.zeros((2, state_dim))
+      self.H[0, 0] = 1  # Extract x (position)
+      self.H[1, 2] = 1  # Extract theta (angle)
     else:
       self.J = None
       self.H = None
 
   @property
   def motor_count(self):
-    return len(self.m_Ke)
+    if isinstance(self.m_Ke, (list, np.ndarray)):
+      return len(self.m_Ke)
+    else:
+      return 1
 
   """
-  State: 
+  State:
   |     x     |
   |   x_dot   |
   |   theta   |
   | theta_dot |
+  | i_1...n   |
   """
-  def dxdt(self, t, x : np.ndarray, V : float = 0, T : float = 0):
-    sth = np.sin(x[2])
-    cth = np.cos(x[2])
-    det = (self.M+self.m)*(self.m*self.L**2 + self.I) - (self.m*self.L*cth)**2
+  def dxdt(self, t, x : np.ndarray, V : float | np.ndarray = 0, T : float = 0):
+    is_sympy = isinstance(self.M, sp.Basic) or isinstance(x, sp.Matrix) or (isinstance(x, (list, np.ndarray)) and len(x) > 0 and isinstance(x[0], sp.Basic))
+    is_casadi = isinstance(x[2], ca.SX) if not is_sympy else False
 
-    motor_forces = (self.m_G/self.r * x[4:] * self.m_Kt) - self.b*x[1]
-    F_motors = np.sum(motor_forces) if not isinstance(x[4],ca.SX) else ca.sum(motor_forces)
-    main_state = np.array([
+    if is_sympy:
+      sin_func, cos_func, sum_func = sp.sin, sp.cos, sum
+    elif is_casadi:
+      sin_func, cos_func, sum_func = ca.sin, ca.cos, ca.sum1
+    else:
+      sin_func, cos_func, sum_func = np.sin, np.cos, np.sum
+
+    sth = sin_func(x[2])
+    cth = cos_func(x[2])
+    det = (self.M+self.m)*(self.m*self.L**2 + self.I) - (self.m*self.L*cth)**2 # type: ignore
+
+    # Handle motor forces
+    if is_sympy or is_casadi:
+      if self.motor_count == 1:
+        motor_force_contribution = self.m_G/self.r * x[4] * self.m_Kt
+      else:
+        motor_force_contribution = sum(self.m_G/self.r * x[4+i] * self.m_Kt[i] for i in range(self.motor_count)) # type: ignore
+      F_motors = motor_force_contribution - self.b*x[1]
+    else:
+      # Numeric case
+      motor_forces = (self.m_G/self.r * x[4:] * self.m_Kt) - self.b*x[1]
+      F_motors = sum_func(motor_forces)
+
+    main_state_list = [
       x[1],
-      (1/det) * ((self.m*self.L**2 + self.I)*F_motors - self.m*self.L*cth*T + self.m*self.L*self.I*sth*x[3]**2 + self.m**2*self.L**3*sth*x[3]**2 - self.m**2*self.L**2*self.g*cth*sth + self.m*self.L*self.c*cth*x[3]),
+      (1/det) * ((self.m*self.L**2 + self.I)*F_motors - self.m*self.L*cth*T + self.m*self.L*self.I*sth*x[3]**2 + self.m**2*self.L**3*sth*x[3]**2 - self.m**2*self.L**2*self.g*cth*sth + self.m*self.L*self.c*cth*x[3]), # type: ignore
       x[3],
-      (1/det) * (-self.m*self.L*cth*F_motors + (self.M+self.m)*T - self.m**2*self.L**2*cth*sth*x[3]**2 + (self.M+self.m)*self.m*self.g*self.L*sth - (self.M+self.m)*self.c*x[3])
-    ])
-    current_states = -self.m_R / self.m_L * x[4:] - (self.m_Ke*self.m_G) / (self.m_L * self.r) * x[1] + np.ones(np.size(self.m_L))/self.m_L * V
-    # Current limit - only apply when running a numerical evaluation
-    if isinstance(current_states, np.ndarray):
-      for i in range(0,len(current_states)):
-        if x[4+i] >= self.motor_current_limit and current_states[i] > 0:
-          current_states[i] = 0.0
-        elif x[4+i] <= -self.motor_current_limit and current_states[i] < 0:
-          current_states[i] = 0.0
-      
-    if not isinstance(current_states, np.ndarray):
-      current_states = np.array([current_states])
+      (1/det) * (-self.m*self.L*cth*F_motors + (self.M+self.m)*T - self.m**2*self.L**2*cth*sth*x[3]**2 + (self.M+self.m)*self.m*self.g*self.L*sth - (self.M+self.m)*self.c*x[3]) # type: ignore
+    ]
 
-    return np.hstack([main_state.reshape(main_state.size,), current_states.reshape(current_states.size,)])
+    if is_sympy or is_casadi:
+      current_states_list = []
+      for i in range(self.motor_count):
+        if self.motor_count == 1:
+          if isinstance(V, sp.Matrix):
+            V_val = V[0]
+          elif is_casadi and hasattr(V, 'shape'):
+            V_val = V
+          else:
+            V_val = V
+          di_dt = -self.m_R / self.m_L * x[4] - (self.m_Ke*self.m_G) / (self.m_L * self.r) * x[1] + 1/self.m_L * V_val # type: ignore
+        else:
+          if isinstance(V, sp.Matrix):
+            V_val = V[i] if V.shape[0] > 1 else V[0]
+          elif is_casadi:
+            # For CasADi: check if it's a vector or scalar
+            if hasattr(V, 'shape') and V.shape[0] > 1: # type: ignore
+              V_val = V[i] # type: ignore
+            else:
+              V_val = V
+          elif hasattr(V, '__iter__'):
+            V_val = V[i] # type: ignore
+          else:
+            V_val = V
+          di_dt = -self.m_R[i] / self.m_L[i] * x[4+i] - (self.m_Ke[i]*self.m_G) / (self.m_L[i] * self.r) * x[1] + 1/self.m_L[i] * V_val # type: ignore
+        current_states_list.append(di_dt)
+
+      if is_sympy:
+        return sp.Matrix(main_state_list + current_states_list)
+      else:  # is_casadi
+        return ca.vertcat(*main_state_list, *current_states_list)
+    else:
+      # Numeric case
+      current_states = -self.m_R / self.m_L * x[4:] - (self.m_Ke*self.m_G) / (self.m_L * self.r) * x[1] + np.ones(np.size(self.m_L))/self.m_L * V # type: ignore
+
+      # Current limit - only apply when running a numerical evaluation
+      if isinstance(current_states, np.ndarray):
+        for i in range(0,len(current_states)):
+          if x[4+i] >= self.motor_current_limit and current_states[i] > 0:
+            current_states[i] = 0.0
+          elif x[4+i] <= -self.motor_current_limit and current_states[i] < 0:
+            current_states[i] = 0.0
+
+      if not isinstance(current_states, np.ndarray):
+        current_states = np.array([current_states])
+
+      main_state = np.array(main_state_list)
+      return np.hstack([main_state.reshape((main_state.size,)), current_states.reshape((current_states.size,))])
   
   
   def init(self, state : np.ndarray | list[float | int] | None = None):
@@ -150,36 +225,113 @@ class CartPendulumSystem:
   def get_sensor_state(self):
     return self.position_sensor.get_reading(self.state[0]), self.angle_sensor.get_reading(self.state[2])
   
-  def get_linearised_matrices_single_input(self):
-      A = np.array([[0, 1, 0, 0, 0], 
-                    [0, -self.b*(self.I + self.L**2*self.m)/(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)), -self.L**2*self.g*self.m**2/(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)), self.L*self.c*self.m/(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)), self.m_G*self.m_Kt[0]*(self.I + self.L**2*self.m)/(self.r*(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)))], 
-                    [0, 0, 0, 1, 0], 
-                    [0, self.L*self.b*self.m/(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)), self.L*self.g*self.m*(self.M + self.m)/(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)), -self.c*(self.M + self.m)/(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)), -self.L*self.m*self.m_G*self.m_Kt[0]/(self.r*(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)))], 
-                    [0, -self.m_G*self.m_Ke[0]/(self.m_L[0]*self.r), 0, 0, -self.m_R[0]/self.m_L[0]]])
-      
-      B = np.array([
-          [0],
-          [0],
-          [0],
-          [0],
-          [1/self.m_L[0]]
-      ])
+  ### Linearisation calculations for LQR tuning
+  
+  @staticmethod
+  def get_linearised(n_motors):
+    M,b,m,L,c,I,m_G,r,g = sp.symbols('M b m L c I m_G r g', positive=True, real=True)  # parameters
 
-      return A, B
+    m_Kt = []; m_Ke = []; m_R = []; m_L = []
+    for i in range(n_motors):
+      m_Kt.append(sp.Symbol(f"m_Kt{i}"))
+      m_Ke.append(sp.Symbol(f"m_Ke{i}"))
+      m_R.append(sp.Symbol(f"m_R{i}"))
+      m_L.append(sp.Symbol(f"m_L{i}"))
+
+    system = CartPendulumSystem(
+      cart_mass = M,
+      cart_damping = b,
+      pend_mass = m,
+      pend_len = L,
+      pend_damp = c,
+      pend_inertia = I,
+      motor_k_emf = m_Ke,
+      motor_k_torque = m_Kt,
+      motor_inductance = m_L,
+      motor_resistance = m_R,
+      motor_gearbox = m_G,
+      wheel_radius = r
+    )
+    system.g = g
+
+    x1,x2,x3,x4 = sp.symbols('x1 x2 x3 x4')  # states and input
+    inputs = [sp.Symbol(f"u{i}") for i in range(n_motors)]
+    x_current = [sp.Symbol(f"x{i+5}") for i in range(n_motors)]
+
+    x = sp.Matrix([x1, x2, x3, x4] + x_current)
+    u = sp.Matrix(inputs)
+    f = sp.Matrix(system.dxdt(0, x, u, 0)) # type: ignore
+
+    # Linearization point
+    equilibrium = {x1:0, x2:0, x3:0, x4:0}
+    for var in x_current:
+      equilibrium[var] = 0
+
+    # Compute Jacobians for A and B matrices
+    A = f.jacobian(x)  # df/dx
+    B = f.jacobian(u)  # df/du
+
+    # Evaluate at equilibrium
+    A_lin = A.subs(equilibrium)
+    B_lin = B.subs(equilibrium)
+
+    # Return matrices along with the symbols used
+    symbols_dict = {
+      'M': M, 'b': b, 'm': m, 'L': L, 'c': c, 'I': I,
+      'm_G': m_G, 'r': r, 'g': g,
+      'm_Kt': m_Kt, 'm_Ke': m_Ke, 'm_R': m_R, 'm_L': m_L
+    }
+
+    return A_lin, B_lin, symbols_dict
+  
+  def get_linearised_matrices_single_input(self):
+    """
+    Get numeric linearized A and B matrices using symbolic computation.
+    Substitutes the actual system parameters into symbolic matrices.
+    """
+    sym_A_lin, sym_B_lin, symbols = self.get_linearised(self.motor_count)
+
+    subs_dict = {
+      symbols['M']: self.M,
+      symbols['b']: self.b,
+      symbols['m']: self.m,
+      symbols['L']: self.L,
+      symbols['c']: self.c,
+      symbols['I']: self.I,
+      symbols['m_G']: self.m_G,
+      symbols['r']: self.r,
+      symbols['g']: self.g
+    }
+
+    for i in range(self.motor_count):
+      subs_dict[symbols['m_Kt'][i]] = self.m_Kt[i] if self.motor_count > 1 else self.m_Kt[0] # type: ignore
+      subs_dict[symbols['m_Ke'][i]] = self.m_Ke[i] if self.motor_count > 1 else self.m_Ke[0] # type: ignore
+      subs_dict[symbols['m_R'][i]] = self.m_R[i] if self.motor_count > 1 else self.m_R[0] # type: ignore
+      subs_dict[symbols['m_L'][i]] = self.m_L[i] if self.motor_count > 1 else self.m_L[0] # type: ignore
+
+    A = np.array(sym_A_lin.evalf(subs=subs_dict).tolist(), dtype=float)
+    B = np.array(sym_B_lin.evalf(subs=subs_dict).tolist(), dtype=float)
+
+    return A, B
+
 
   ### Jacobian calculations for EKF
 
-  # u = [F, T]^T
+  # u = [V1, V2, ..., Vn, T]^T for n motors
   def dynamics(self, x : np.ndarray, u : np.ndarray, Ts : float):
-    x_dot = self.dxdt(0, x, V = u[0], T = u[1])
-    # print("X:\n",x)
-    # print("X_dot:\n",x_dot.squeeze())
-    return x + x_dot.squeeze()*Ts
+    V = u[:self.motor_count]
+    T = u[self.motor_count]
+
+    x_dot = self.dxdt(0, x, V = V, T = T)
+    if isinstance(x_dot, ca.SX) or isinstance(x_dot, sp.Matrix):
+      return x + x_dot * Ts
+    else:
+      return x + x_dot.squeeze() * Ts
   
   def calculate_jacobian(self, Ts : float):
     print("Calculating system jacobian")
     X = ca.SX.sym('X',4 + self.motor_count) # type: ignore
-    U = ca.SX.sym('U',2) # type: ignore
+    U = ca.SX.sym('U',self.motor_count + 1) # type: ignore
 
     Xnext = self.dynamics(X,U,Ts)
     J_sym = ca.jacobian(Xnext, X)
@@ -188,55 +340,3 @@ class CartPendulumSystem:
     # fnc.generate('jacobian.c')
 
     return fnc
-  
-
-def linearise():
-  # Define symbols
-  x1,x2,x3,x4,x5, u = sp.symbols('x1 x2 x3 x4 x5 u')  # states and input
-  M,b,m,L,c,I,m_Ke,m_Kt,m_L,m_R,m_G,r,g = sp.symbols('self.M self.b self.m self.L self.c self.I self.m_Ke self.m_Kt self.m_L self.m_R self.m_G self.r self.g', positive=True, real=True)  # parameters
-
-  sth = sp.sin(x3)
-  cth = sp.cos(x3)
-  det = (M+m)*(m*L**2 + I) - (m*L*cth)**2
-
-  F_motors = -b*x2 + m_G/r * x5 * m_Kt # Needs scaling to multiple motors
-  main_state = [
-    x2,
-    (1/det) * ((m*L**2 + I)*F_motors + m*L*I*sth*x4**2 + m**2*L**3*sth*x4**2 - m**2*L**2*g*cth*sth + m*L*c*cth*x4),
-    x4,
-    (1/det) * (-m*L*cth*F_motors - m**2*L**2*cth*sth*x4**2 + (M+m)*m*g*L*sth - (M+m)*c*x4)
-  ]
-  current_states = -m_R / m_L * x5 - (m_Ke*m_G) / (m_L * r) * x2 + 1/m_L * u # Needs scaling to multiple motors
-  main_state.append(current_states)
-
-  # State vector and input
-  x = sp.Matrix([x1, x2, x3, x4, x5])
-  f = sp.Matrix([main_state])
-
-  # Linearization point (equilibrium)
-  # Example: theta = 0 rad, omega = 0 rad/s, u = 0
-  equilibrium = {x1:0, x2:0, x3:0, x4:0, x5:0, u:0}
-
-  # Compute Jacobians for A and B matrices
-  A = f.jacobian(x)  # df/dx
-  B = f.jacobian(sp.Matrix([u]))  # df/du
-
-  # Evaluate at equilibrium
-  A_lin = A.subs(equilibrium)
-  B_lin = B.subs(equilibrium)
-
-  # Output matrices (identity for full state output)
-  C_lin = sp.eye(2)
-  D_lin = sp.zeros(2, 1)
-
-  # Display results
-  print("A matrix (linearized):")
-  sp.pprint(A_lin)
-  print(A_lin.tolist())
-  print("\nB matrix (linearized):")
-  sp.pprint(B_lin)
-  print(B_lin.tolist())
-  print("\nC matrix:")
-  sp.pprint(C_lin)
-  print("\nD matrix:")
-  sp.pprint(D_lin)

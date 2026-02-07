@@ -64,9 +64,17 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
     sensor_state_history.append([*system.get_sensor_state()])
 
     start_time = time.time_ns()
-    control_signal = clamp( controller.update(state, config.sim_timestep), -config.voltage_limit, config.voltage_limit)
+    control_signal = controller.update(state, config.sim_timestep)
+    if hasattr(control_signal, "__iter__"):
+      for sig in control_signal:
+        sig = clamp(sig , -config.voltage_limit, config.voltage_limit)
+    else:
+      control_signal = clamp(control_signal , -config.voltage_limit, config.voltage_limit)
+      
     controller_update_times.append(time.time_ns() - start_time) # Controller timing
-    if estimator is not None and isinstance(estimator, Observer):
+    if estimator is not None and hasattr(control_signal, "__iter__"):
+      estimator.predict(np.array([*control_signal,0])) # type: ignore
+    else:
       estimator.predict(np.array([control_signal,0])) # type: ignore
 
     # Disturbance impulse at pole
@@ -145,13 +153,18 @@ if __name__ == "__main__":
   system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, 
                               position_sensor = MockSensor(noise=True, magnitude=0.02),
                               angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000, bias_resolution = True),
-                              motor_current_limit=config.current_limit) # 1000CPR sensor
-  system.init([0,0,mission.starting_angle / 180 * np.pi,0, 0])
+                              motor_current_limit=config.current_limit,
+                              motor_k_emf=[0.4, 0.4],
+                              motor_k_torque=[0.35, 0.4],
+                              motor_inductance=[0.01, 0.01],
+                              motor_resistance=[4, 4]) # 1000CPR sensor
+  system.init([0,0,mission.starting_angle / 180 * np.pi,0] + [0]*system.motor_count)
 
-  Q = np.array([[9.48764727e-00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
-                [0.00000000e+00, 3.67835076e-04, 0.00000000e+00, 0.00000000e+00],
-                [0.00000000e+00, 0.00000000e+00, 6.76380213e-02, 0.00000000e+00],
-                [0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 5.95601388e-00]])
+  Q = np.array([[9.48764727e-00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00] + [0.00000000e+00] * system.motor_count,
+                [0.00000000e+00, 3.67835076e-04, 0.00000000e+00, 0.00000000e+00] + [0.00000000e+00] * system.motor_count,
+                [0.00000000e+00, 0.00000000e+00, 6.76380213e-02, 0.00000000e+00] + [0.00000000e+00] * system.motor_count,
+                [0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 5.95601388e-00] + [0.00000000e+00] * system.motor_count] + 
+               [[0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00] + [1 if i == j else 0 for j in range(system.motor_count)] for i in range(system.motor_count)])
   R = np.array([[1.00000000e+06, 0.00000000e+00],
                 [0.00000000e+00, 3.28986813e+02]])
   estimator = Observer(system, config.sim_timestep, Q, R)
@@ -222,9 +235,9 @@ if __name__ == "__main__":
   plt.title(f"Angle state estimation over time ({controller_name})")
   
   plt.subplot(3,1,3)
-  plt.plot(time_history, np_state_history[:,4], label='i' + (' (est)' if estimator is not None else ""))
+  plt.plot(time_history, np_state_history[:,4:], label='i' + (' (est)' if estimator is not None else ""))
   if estimator is not None:
-    plt.plot(time_history, np_true_state_history[:,4], '--', label='i')
+    plt.plot(time_history, np_true_state_history[:,4:], '--', label='i')
   plt.xlabel("Time (s)"); plt.ylabel("Current (A)"); plt.grid(True); plt.legend()
   plt.title(f"Current state estimation over time ({controller_name})")
 

@@ -15,10 +15,14 @@ class LQRController:
     def update(self, x, dt):
         if self.K is None:
             self.K = np.array([[-1.0000, -2.3065, -31.4900, -8.1096]])
-        
+
         x_vec = np.array(x).reshape(-1, 1)
         u = -self.K @ x_vec
-        return float(u[0, 0])
+        # Return scalar for single motor, array for multiple motors
+        if u.shape[0] == 1:
+            return float(u[0, 0])
+        else:
+            return u.flatten()  # Return [u1, u2, ...] for multiple motors
     
 def calc_lqr(A : np.ndarray, B : np.ndarray, Q : np.ndarray | None = None, R : np.ndarray | None = None) -> np.ndarray:
   # Default Q and R (Identity-based)
