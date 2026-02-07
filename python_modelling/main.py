@@ -64,7 +64,7 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
     sensor_state_history.append([*system.get_sensor_state()])
 
     start_time = time.time_ns()
-    control_signal = clamp( controller.update(state, config.sim_timestep), -config.voltage_limit, config.voltage_limit )
+    control_signal = clamp( controller.update(state, config.sim_timestep), -config.voltage_limit, config.voltage_limit)
     controller_update_times.append(time.time_ns() - start_time) # Controller timing
     if estimator is not None and isinstance(estimator, Observer):
       estimator.predict(np.array([control_signal,0])) # type: ignore
@@ -160,6 +160,7 @@ if __name__ == "__main__":
   if args.controller == 'LQR' and Controller:
     from system_controller.lqr_controller import calc_lqr
     controller.K = calc_lqr(*system.get_linearised_matrices_single_input()) # type: ignore
+    print("Updated controller K-matrix to ", controller.K) # type: ignore
 
   fig, ax = plt.subplots(1,1, figsize=(8 + 4*abs(mission.target_position),6))
   ax.set_aspect("equal")
@@ -193,7 +194,7 @@ if __name__ == "__main__":
   plt.figure(figsize=(10, 5))
   plt.plot(time_history, control_history, label='Control Signal (u)')
   plt.title(f"Control Signal over Time ({controller_name})")
-  plt.xlabel("Time (s)"); plt.ylabel("Force (N)")
+  plt.xlabel("Time (s)"); plt.ylabel("Voltage (V)")
   plt.grid(True); plt.legend()
   plt.savefig(f'outputs/control_signal_{controller_name}.png')
   print(f"✅ Control signal plot saved to control_signal_{controller_name}.png")
@@ -223,7 +224,7 @@ if __name__ == "__main__":
   plt.plot(time_history, np_state_history[:,4], label='i' + (' (est)' if estimator is not None else ""))
   if estimator is not None:
     plt.plot(time_history, np_true_state_history[:,4], '--', label='i')
-  plt.xlabel("Time (s)"); plt.ylabel("(rads)"); plt.grid(True); plt.legend()
+  plt.xlabel("Time (s)"); plt.ylabel("Current (A)"); plt.grid(True); plt.legend()
   plt.title(f"Current state estimation over time ({controller_name})")
 
   plt.grid(True); plt.legend()

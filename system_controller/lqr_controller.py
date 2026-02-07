@@ -20,10 +20,10 @@ class LQRController:
         u = -self.K @ x_vec
         return float(u[0, 0])
     
-def calc_lqr(A : np.ndarray, B : np.ndarray) -> np.ndarray:
+def calc_lqr(A : np.ndarray, B : np.ndarray, Q : np.ndarray | None = None, R : np.ndarray | None = None) -> np.ndarray:
   # Default Q and R (Identity-based)
-  Q = np.eye(A.shape[0])
-  R = np.eye(B.shape[1])
+  if Q is None: Q = np.eye(A.shape[0])
+  if R is None: R = np.eye(B.shape[1])
 
   # Solve LQR (Algebraic Riccati Equation)
   K_matrix = scipy.linalg.solve_continuous_are(A, B, Q, R)

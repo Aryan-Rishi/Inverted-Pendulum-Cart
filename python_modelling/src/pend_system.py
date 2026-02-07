@@ -48,14 +48,16 @@ class CartPendulumSystem:
     self.m_G = motor_gearbox
     self.r = wheel_radius
 
-    self.motor_count = len(motor_k_torque) if isinstance(motor_k_torque, list) else 1
-
     if ts > 0:
       self.J = self.calculate_jacobian(ts)
       self.H = np.array([[1,0,0,0,0],[0,0,1,0,0]])
     else:
       self.J = None
       self.H = None
+
+  @property
+  def motor_count(self):
+    return len(self.m_Ke)
 
   """
   State: 
@@ -140,22 +142,6 @@ class CartPendulumSystem:
     return self.position_sensor.get_reading(self.state[0]), self.angle_sensor.get_reading(self.state[2])
   
   def get_linearised_matrices_single_input(self):
-      """
-      Returns linearized A and B matrices for cart-pendulum system
-      around upright equilibrium (theta=0)
-
-      Args:
-          single_input: If True, returns B with only force input (4x1).
-                       If False, returns B with both force and torque inputs (4x2).
-      """
-      # denom = self.I*self.M + self.I*self.m + self.L**2*self.M*self.m
-      # A = np.array([
-      #     [0, 1, 0, 0, 0],
-      #     [0, (self.b*(-self.I-self.L**2*self.m)) / denom, (-self.L**2*self.g*self.m**2) / denom, (self.L*self.c*self.m) / denom, (self.m_G*self.m_Kt[0]*(self.I + self.L**2*self.m)) / (self.r*denom)],
-      #     [0, 0, 0, 1, 0],
-      #     [0, (self.L*self.b*self.m) / denom, (self.L*self.g*self.m*(self.M*self.m)) / denom, (self.c*(-self.M-self.m)) / denom, (self.L*self.m*self.m_G*self.m_Kt[0]) / (self.r*denom)],
-      #     [0, (self.m_G*self.m_Ke[0]) / (self.m_L[0]*self.r), 0, 0, -self.m_R[0] / self.m_L[0]]
-      # ])
 
       A = np.array([[0, 1, 0, 0, 0], 
                     [0, -self.b*(self.I + self.L**2*self.m)/(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)), -self.L**2*self.g*self.m**2/(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)), self.L*self.c*self.m/(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)), self.m_G*self.m_Kt[0]*(self.I + self.L**2*self.m)/(self.r*(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)))], 
@@ -163,7 +149,6 @@ class CartPendulumSystem:
                     [0, self.L*self.b*self.m/(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)), self.L*self.g*self.m*(self.M + self.m)/(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)), -self.c*(self.M + self.m)/(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)), -self.L*self.m*self.m_G*self.m_Kt[0]/(self.r*(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)))], 
                     [0, -self.m_G*self.m_Ke[0]/(self.m_L[0]*self.r), 0, 0, -self.m_R[0]/self.m_L[0]]])
       
-
       B = np.array([
           [0],
           [0],
