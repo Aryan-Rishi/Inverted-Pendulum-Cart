@@ -27,6 +27,7 @@ class CartPendulumSystem:
                motor_inductance : float | list[float] = 100e-4,
                motor_resistance : float | list[float] = 4,
                motor_gearbox : float = 1,
+               motor_current_limit : float = 1,
                wheel_radius : float = 0.07,
                angle_sensor : MockSensor | None = None,
                position_sensor : MockSensor | None = None,
@@ -47,6 +48,8 @@ class CartPendulumSystem:
     self.m_R = np.array(motor_resistance) if isinstance(motor_resistance, list) else np.array([motor_resistance])
     self.m_G = motor_gearbox
     self.r = wheel_radius
+    
+    self.motor_current_limit = motor_current_limit
 
     if ts > 0:
       self.J = self.calculate_jacobian(ts)
@@ -80,10 +83,18 @@ class CartPendulumSystem:
       (1/det) * (-self.m*self.L*cth*F_motors + (self.M+self.m)*T - self.m**2*self.L**2*cth*sth*x[3]**2 + (self.M+self.m)*self.m*self.g*self.L*sth - (self.M+self.m)*self.c*x[3])
     ])
     current_states = -self.m_R / self.m_L * x[4:] - (self.m_Ke*self.m_G) / (self.m_L * self.r) * x[1] + np.ones(np.size(self.m_L))/self.m_L * V
+    # Current limit - only apply when running a numerical evaluation
+    if isinstance(current_states, np.ndarray):
+      for i in range(0,len(current_states)):
+        if x[4+i] >= self.motor_current_limit and current_states[i] > 0:
+          current_states[i] = 0.0
+        elif x[4+i] <= -self.motor_current_limit and current_states[i] < 0:
+          current_states[i] = 0.0
+      
     if not isinstance(current_states, np.ndarray):
       current_states = np.array([current_states])
 
-    return np.hstack([main_state, current_states])
+    return np.hstack([main_state.reshape(main_state.size,), current_states.reshape(current_states.size,)])
   
   
   def init(self, state : np.ndarray | list[float | int] | None = None):
@@ -91,9 +102,7 @@ class CartPendulumSystem:
     self._t = 0
 
   def step(self, dt : float, V : float = 0, T : float = 0):
-    self.state = odeint(self.dxdt,self.state, [self._t, self._t+dt],
-                        # Dfun=None if self.J is None else lambda t,y : self.J(y, np.array([F,T])), 
-                        tfirst=True, args=(V,T,))[-1]
+    self.state = odeint(self.dxdt,self.state, [self._t, self._t+dt], tfirst=True, args=(V,T,))[-1]
     self._t += dt
 
   def render(self, line_collection : list[Line2D | FancyArrow | Circle] | None = None):
@@ -142,7 +151,6 @@ class CartPendulumSystem:
     return self.position_sensor.get_reading(self.state[0]), self.angle_sensor.get_reading(self.state[2])
   
   def get_linearised_matrices_single_input(self):
-
       A = np.array([[0, 1, 0, 0, 0], 
                     [0, -self.b*(self.I + self.L**2*self.m)/(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)), -self.L**2*self.g*self.m**2/(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)), self.L*self.c*self.m/(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)), self.m_G*self.m_Kt[0]*(self.I + self.L**2*self.m)/(self.r*(-self.L**2*self.m**2 + (self.I + self.L**2*self.m)*(self.M + self.m)))], 
                     [0, 0, 0, 1, 0], 

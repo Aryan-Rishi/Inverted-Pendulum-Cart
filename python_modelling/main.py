@@ -144,7 +144,8 @@ if __name__ == "__main__":
 
   system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, 
                               position_sensor = MockSensor(noise=True, magnitude=0.02),
-                              angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000, bias_resolution = True)) # 1000CPR sensor
+                              angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000, bias_resolution = True),
+                              motor_current_limit=config.current_limit) # 1000CPR sensor
   system.init([0,0,mission.starting_angle / 180 * np.pi,0, 0])
 
   Q = np.array([[9.48764727e-00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
@@ -153,8 +154,8 @@ if __name__ == "__main__":
                 [0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 5.95601388e-00]])
   R = np.array([[1.00000000e+06, 0.00000000e+00],
                 [0.00000000e+00, 3.28986813e+02]])
-  # estimator = Observer(system, config.sim_timestep, Q, R)
-  estimator = None
+  estimator = Observer(system, config.sim_timestep, Q, R)
+  # estimator = None
   controller = Controller()
   
   if args.controller == 'LQR' and Controller:
@@ -164,7 +165,7 @@ if __name__ == "__main__":
 
   fig, ax = plt.subplots(1,1, figsize=(8 + 4*abs(mission.target_position),6))
   ax.set_aspect("equal")
-  ax.set_xlim(-0.75,mission.target_position + 0.75); ax.set_ylim(-0.09,1)
+  ax.set_xlim(-1.5,mission.target_position + 1.5); ax.set_ylim(-0.09,1)
 
   render = system.render() # Initialise render object
   disturbance_model = PendulumDisturbanceModel(config.input_disturbance_torque, config.input_disturbance_force, 
