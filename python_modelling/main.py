@@ -159,6 +159,7 @@ if __name__ == "__main__":
                               motor_inductance=[0.01, 0.01],
                               motor_resistance=[4, 4]) # 1000CPR sensor
   system.init([0,0,mission.starting_angle / 180 * np.pi,0] + [0]*system.motor_count)
+  system.calculate_jacobian(config.sim_timestep, generate_c=True)
 
   Q = np.array([[9.48764727e-00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00] + [0.00000000e+00] * system.motor_count,
                 [0.00000000e+00, 3.67835076e-04, 0.00000000e+00, 0.00000000e+00] + [0.00000000e+00] * system.motor_count,

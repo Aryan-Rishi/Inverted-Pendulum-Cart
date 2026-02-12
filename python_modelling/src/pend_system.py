@@ -148,6 +148,7 @@ class CartPendulumSystem:
             V_val = V
           di_dt = -self.m_R[i] / self.m_L[i] * x[4+i] - (self.m_Ke[i]*self.m_G) / (self.m_L[i] * self.r) * x[1] + 1/self.m_L[i] * V_val # type: ignore
         current_states_list.append(di_dt)
+      print(current_states_list)
 
       if is_sympy:
         return sp.Matrix(main_state_list + current_states_list)
@@ -228,7 +229,7 @@ class CartPendulumSystem:
   ### Linearisation calculations for LQR tuning
   
   @staticmethod
-  def get_linearised(n_motors):
+  def get_linearised_symbolic(n_motors):
     M,b,m,L,c,I,m_G,r,g = sp.symbols('M b m L c I m_G r g', positive=True, real=True)  # parameters
 
     m_Kt = []; m_Ke = []; m_R = []; m_L = []
@@ -289,7 +290,7 @@ class CartPendulumSystem:
     Get numeric linearized A and B matrices using symbolic computation.
     Substitutes the actual system parameters into symbolic matrices.
     """
-    sym_A_lin, sym_B_lin, symbols = self.get_linearised(self.motor_count)
+    sym_A_lin, sym_B_lin, symbols = self.get_linearised_symbolic(self.motor_count)
 
     subs_dict = {
       symbols['M']: self.M,
@@ -328,8 +329,8 @@ class CartPendulumSystem:
     else:
       return x + x_dot.squeeze() * Ts
   
-  def calculate_jacobian(self, Ts : float):
-    print("Calculating system jacobian")
+  def calculate_jacobian(self, Ts : float, generate_c : bool = False):
+    print("Calculating system jacobian" + " code gen" if generate_c else "")
     X = ca.SX.sym('X',4 + self.motor_count) # type: ignore
     U = ca.SX.sym('U',self.motor_count + 1) # type: ignore
 
@@ -337,6 +338,11 @@ class CartPendulumSystem:
     J_sym = ca.jacobian(Xnext, X)
 
     fnc = ca.Function('J', [X,U], [J_sym])
-    # fnc.generate('jacobian.c')
+    if generate_c:
+      J_sym_sub = ca.substitute(J_sym, U[2], 0)
+      U_new = ca.vertcat(U[0], U[1])
+
+      fnc_sub = ca.Function('system_jacobian', [X,U_new], [J_sym_sub])
+      fnc_sub.generate('jacobian.c')
 
     return fnc
