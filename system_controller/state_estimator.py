@@ -7,7 +7,7 @@ class BasicObserver():
   Very basic moving-window based observer for estimating the system state
   """
 
-  def __init__(self, initial_readings : list[float] = [0,0], *args, **kwargs):
+  def __init__(self, initial_readings : list[float] = [0.,0.], *args, **kwargs):
     self.x_cache = [0.0] * BUFFER_SIZE
     self.theta_cache = [0.0] * BUFFER_SIZE
 

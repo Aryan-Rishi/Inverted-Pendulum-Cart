@@ -6,3 +6,6 @@ __pycache__/
 !**outputs/.gitkeep
 
 jacobian.c
+
+inverted_pendulum_control/.cache/
+inverted_pendulum_control/build/

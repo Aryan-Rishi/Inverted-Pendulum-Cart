@@ -106,14 +106,14 @@ class CartPendulumSystem:
     # Handle motor forces
     if is_sympy or is_casadi:
       if self.motor_count == 1:
-        motor_force_contribution = self.m_G/self.r * x[4] * self.m_Kt
+        motor_force_contribution = self.m_G/self.r * x[4] * self.m_Kt # type: ignore
       else:
         motor_force_contribution = sum(self.m_G/self.r * x[4+i] * self.m_Kt[i] for i in range(self.motor_count)) # type: ignore
-      F_motors = motor_force_contribution - self.b*x[1]
+      F_motors = motor_force_contribution - self.b*x[1] # type: ignore
     else:
       # Numeric case
-      motor_forces = (self.m_G/self.r * x[4:] * self.m_Kt) - self.b*x[1]
-      F_motors = sum_func(motor_forces)
+      motor_forces = (self.m_G/self.r * x[4:] * self.m_Kt) - self.b*x[1] # type: ignore
+      F_motors = sum_func(motor_forces) # type: ignore
 
     main_state_list = [
       x[1],
@@ -161,9 +161,9 @@ class CartPendulumSystem:
       # Current limit - only apply when running a numerical evaluation
       if isinstance(current_states, np.ndarray):
         for i in range(0,len(current_states)):
-          if x[4+i] >= self.motor_current_limit and current_states[i] > 0:
+          if x[4+i] >= self.motor_current_limit and current_states[i] > 0: # type: ignore
             current_states[i] = 0.0
-          elif x[4+i] <= -self.motor_current_limit and current_states[i] < 0:
+          elif x[4+i] <= -self.motor_current_limit and current_states[i] < 0: # type: ignore
             current_states[i] = 0.0
 
       if not isinstance(current_states, np.ndarray):
@@ -339,10 +339,21 @@ class CartPendulumSystem:
 
     fnc = ca.Function('J', [X,U], [J_sym])
     if generate_c:
-      J_sym_sub = ca.substitute(J_sym, U[2], 0)
+      J_sym_sub = ca.substitute(J_sym, U[2], 0) # Eliminate torque intput
+      TS = ca.SX.sym('Ts', 1) # type: ignore
+      dynamics = self.dynamics(X,U,TS[0])
+      dynamics_sub = ca.substitute(dynamics, U[2], 0)
       U_new = ca.vertcat(U[0], U[1])
 
-      fnc_sub = ca.Function('system_jacobian', [X,U_new], [J_sym_sub])
-      fnc_sub.generate('jacobian.c')
+      jac_sub = ca.Function('pend_system_jacobian', [X,U_new], [J_sym_sub])
+      sys_sub = ca.Function('pend_system', [X,U_new, TS], [dynamics_sub])
+      # fnc_sub.generate('jacobian.c')
+
+      cpp_file = "pendulum_system_calculations.cpp"
+      # CasADi's C code generator
+      codegen = ca.CodeGenerator(cpp_file, dict(cpp=True, with_header=True))
+      codegen.add(sys_sub)
+      codegen.add(jac_sub)
+      codegen.generate()
 
     return fnc

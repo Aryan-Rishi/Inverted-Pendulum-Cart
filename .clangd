@@ -1,0 +1,14 @@
+# CompileFlags:
+#   Add:
+#     - -I C:\Users\hsken\AppData\Local\Arduino15\packages\esp32\hardware\esp32\3.3.6\cores\esp32
+CompileFlags:
+  Add:
+    - --target=xtensa
+  Remove:
+    - -fno-tree-switch-conversion
+    - -mtext-section-literals
+    - -mlongcalls
+    - -fstrict-volatile-bitfields
+    - -mdisable-hardware-atomics
+  Compiler: C:/Users/hsken/AppData/Local/Arduino15/packages/esp32/tools/esp-x32/2511/bin/xtensa-esp32s3-elf-g++
+  CompilationDatabase: /inverted_pendulum_control/build
