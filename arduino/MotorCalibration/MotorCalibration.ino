@@ -25,7 +25,7 @@
 // Hardware setup
 MotoronI2C mc;
 RotaryEncoder motorEnc(D2, D3);
-#define CURRENT_SENS_PIN A2
+#define CURRENT_SENS_PIN A3
 #define MOTOR_ID 1
 
 // Calibration constants - ADJUST THESE
@@ -394,7 +394,7 @@ void analyzeNoLoad() {
     Serial.println(F(" V·s/rad"));
 
     Serial.print(F("Estimated b: "));
-    Serial.print(b_est, 2e);
+    Serial.print(b_est, 5);
     Serial.println(F(" N·m·s"));
   } else {
     Serial.println(F("Warning: Not enough valid data for Ke estimation"));
@@ -429,7 +429,7 @@ void displayResults() {
   Serial.println(F(" V·s/rad"));
 
   Serial.print(F("b  = "));
-  Serial.print(b_est, 2e);
+  Serial.print(b_est, 5);
   Serial.println(F(" N·m·s"));
 
   Serial.println();
