@@ -5,10 +5,6 @@
  *   3) user code: owned by the user
  *
  */
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 #ifndef casadi_real
 #define casadi_real double
 #endif
@@ -17,90 +13,87 @@ extern "C" {
 #define casadi_int long long int
 #endif
 
-int dynamics(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem);
-int dynamics_alloc_mem(void);
-int dynamics_init_mem(int mem);
-void dynamics_free_mem(int mem);
-int dynamics_checkout(void);
-void dynamics_release(int mem);
-void dynamics_incref(void);
-void dynamics_decref(void);
-casadi_int dynamics_n_in(void);
-casadi_int dynamics_n_out(void);
-casadi_real dynamics_default_in(casadi_int i);
-const char* dynamics_name_in(casadi_int i);
-const char* dynamics_name_out(casadi_int i);
-const casadi_int* dynamics_sparsity_in(casadi_int i);
-const casadi_int* dynamics_sparsity_out(casadi_int i);
-int dynamics_work(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
-int dynamics_work_bytes(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
+extern "C" int ekf_predict(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem);
+extern "C" int ekf_predict_alloc_mem(void);
+extern "C" int ekf_predict_init_mem(int mem);
+extern "C" void ekf_predict_free_mem(int mem);
+extern "C" int ekf_predict_checkout(void);
+extern "C" void ekf_predict_release(int mem);
+extern "C" void ekf_predict_incref(void);
+extern "C" void ekf_predict_decref(void);
+extern "C" casadi_int ekf_predict_n_in(void);
+extern "C" casadi_int ekf_predict_n_out(void);
+extern "C" casadi_real ekf_predict_default_in(casadi_int i);
+extern "C" const char* ekf_predict_name_in(casadi_int i);
+extern "C" const char* ekf_predict_name_out(casadi_int i);
+extern "C" const casadi_int* ekf_predict_sparsity_in(casadi_int i);
+extern "C" const casadi_int* ekf_predict_sparsity_out(casadi_int i);
+extern "C" int ekf_predict_work(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
+extern "C" int ekf_predict_work_bytes(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
+#define ekf_predict_SZ_ARG 4
+#define ekf_predict_SZ_RES 2
+#define ekf_predict_SZ_IW 0
+#define ekf_predict_SZ_W 0
+extern "C" int ekf_update(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem);
+extern "C" int ekf_update_alloc_mem(void);
+extern "C" int ekf_update_init_mem(int mem);
+extern "C" void ekf_update_free_mem(int mem);
+extern "C" int ekf_update_checkout(void);
+extern "C" void ekf_update_release(int mem);
+extern "C" void ekf_update_incref(void);
+extern "C" void ekf_update_decref(void);
+extern "C" casadi_int ekf_update_n_in(void);
+extern "C" casadi_int ekf_update_n_out(void);
+extern "C" casadi_real ekf_update_default_in(casadi_int i);
+extern "C" const char* ekf_update_name_in(casadi_int i);
+extern "C" const char* ekf_update_name_out(casadi_int i);
+extern "C" const casadi_int* ekf_update_sparsity_in(casadi_int i);
+extern "C" const casadi_int* ekf_update_sparsity_out(casadi_int i);
+extern "C" int ekf_update_work(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
+extern "C" int ekf_update_work_bytes(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
+#define ekf_update_SZ_ARG 4
+#define ekf_update_SZ_RES 4
+#define ekf_update_SZ_IW 0
+#define ekf_update_SZ_W 0
+extern "C" int dynamics(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem);
+extern "C" int dynamics_alloc_mem(void);
+extern "C" int dynamics_init_mem(int mem);
+extern "C" void dynamics_free_mem(int mem);
+extern "C" int dynamics_checkout(void);
+extern "C" void dynamics_release(int mem);
+extern "C" void dynamics_incref(void);
+extern "C" void dynamics_decref(void);
+extern "C" casadi_int dynamics_n_in(void);
+extern "C" casadi_int dynamics_n_out(void);
+extern "C" casadi_real dynamics_default_in(casadi_int i);
+extern "C" const char* dynamics_name_in(casadi_int i);
+extern "C" const char* dynamics_name_out(casadi_int i);
+extern "C" const casadi_int* dynamics_sparsity_in(casadi_int i);
+extern "C" const casadi_int* dynamics_sparsity_out(casadi_int i);
+extern "C" int dynamics_work(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
+extern "C" int dynamics_work_bytes(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
 #define dynamics_SZ_ARG 2
 #define dynamics_SZ_RES 1
 #define dynamics_SZ_IW 0
 #define dynamics_SZ_W 0
-int jacobian_F(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem);
-int jacobian_F_alloc_mem(void);
-int jacobian_F_init_mem(int mem);
-void jacobian_F_free_mem(int mem);
-int jacobian_F_checkout(void);
-void jacobian_F_release(int mem);
-void jacobian_F_incref(void);
-void jacobian_F_decref(void);
-casadi_int jacobian_F_n_in(void);
-casadi_int jacobian_F_n_out(void);
-casadi_real jacobian_F_default_in(casadi_int i);
-const char* jacobian_F_name_in(casadi_int i);
-const char* jacobian_F_name_out(casadi_int i);
-const casadi_int* jacobian_F_sparsity_in(casadi_int i);
-const casadi_int* jacobian_F_sparsity_out(casadi_int i);
-int jacobian_F_work(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
-int jacobian_F_work_bytes(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
-#define jacobian_F_SZ_ARG 2
-#define jacobian_F_SZ_RES 1
-#define jacobian_F_SZ_IW 0
-#define jacobian_F_SZ_W 0
-int measurement(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem);
-int measurement_alloc_mem(void);
-int measurement_init_mem(int mem);
-void measurement_free_mem(int mem);
-int measurement_checkout(void);
-void measurement_release(int mem);
-void measurement_incref(void);
-void measurement_decref(void);
-casadi_int measurement_n_in(void);
-casadi_int measurement_n_out(void);
-casadi_real measurement_default_in(casadi_int i);
-const char* measurement_name_in(casadi_int i);
-const char* measurement_name_out(casadi_int i);
-const casadi_int* measurement_sparsity_in(casadi_int i);
-const casadi_int* measurement_sparsity_out(casadi_int i);
-int measurement_work(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
-int measurement_work_bytes(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
+extern "C" int measurement(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem);
+extern "C" int measurement_alloc_mem(void);
+extern "C" int measurement_init_mem(int mem);
+extern "C" void measurement_free_mem(int mem);
+extern "C" int measurement_checkout(void);
+extern "C" void measurement_release(int mem);
+extern "C" void measurement_incref(void);
+extern "C" void measurement_decref(void);
+extern "C" casadi_int measurement_n_in(void);
+extern "C" casadi_int measurement_n_out(void);
+extern "C" casadi_real measurement_default_in(casadi_int i);
+extern "C" const char* measurement_name_in(casadi_int i);
+extern "C" const char* measurement_name_out(casadi_int i);
+extern "C" const casadi_int* measurement_sparsity_in(casadi_int i);
+extern "C" const casadi_int* measurement_sparsity_out(casadi_int i);
+extern "C" int measurement_work(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
+extern "C" int measurement_work_bytes(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
 #define measurement_SZ_ARG 1
 #define measurement_SZ_RES 1
 #define measurement_SZ_IW 0
 #define measurement_SZ_W 0
-int jacobian_H(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem);
-int jacobian_H_alloc_mem(void);
-int jacobian_H_init_mem(int mem);
-void jacobian_H_free_mem(int mem);
-int jacobian_H_checkout(void);
-void jacobian_H_release(int mem);
-void jacobian_H_incref(void);
-void jacobian_H_decref(void);
-casadi_int jacobian_H_n_in(void);
-casadi_int jacobian_H_n_out(void);
-casadi_real jacobian_H_default_in(casadi_int i);
-const char* jacobian_H_name_in(casadi_int i);
-const char* jacobian_H_name_out(casadi_int i);
-const casadi_int* jacobian_H_sparsity_in(casadi_int i);
-const casadi_int* jacobian_H_sparsity_out(casadi_int i);
-int jacobian_H_work(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
-int jacobian_H_work_bytes(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
-#define jacobian_H_SZ_ARG 1
-#define jacobian_H_SZ_RES 1
-#define jacobian_H_SZ_IW 0
-#define jacobian_H_SZ_W 0
-#ifdef __cplusplus
-} /* extern "C" */
-#endif

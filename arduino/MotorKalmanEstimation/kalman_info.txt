@@ -18,8 +18,40 @@ Inputs (n=2):
   u[0] = V (Volts)
   u[1] = T_load (N·m)
 
-Functions:
-  dynamics(x, u) -> x_next
-  jacobian_F(x, u) -> F (7x7)
-  measurement(x) -> h
-  jacobian_H(x) -> H (2x7)
+Generated Functions:
+===================
+
+ekf_predict(x, u, P, Q)
+  Inputs:
+    x[7]      - state vector
+    u[2]      - input vector
+    P[7][7]   - error covariance (flattened)
+    Q[7][7]   - process noise covariance (flattened)
+  Outputs:
+    x_pred[7]   - predicted state
+    P_pred[7][7] - predicted covariance (flattened)
+
+ekf_update(x_pred, P_pred, z, R)
+  Inputs:
+    x_pred[7]    - predicted state
+    P_pred[7][7] - predicted covariance (flattened)
+    z[2]         - measurements
+    R[2][2]      - measurement noise covariance (flattened)
+  Outputs:
+    x_est[7]     - updated state estimate
+    P_est[7][7]  - updated covariance (flattened)
+    innovation[2] - measurement innovation
+    K[7][2]      - Kalman gain (flattened)
+
+dynamics(x, u) -> x_next
+  State propagation (for reference)
+
+measurement(x) -> h
+  Measurement model (for reference)
+
+Note on parameter constraints:
+  Parameter constraints are applied in ekf_wrapper.h (Arduino code)
+  This allows easy tuning without regenerating C++ code.
+
+Note: Matrices are stored in row-major flattened format.
+Example: P[7][7] is passed as P[49] where P[i*7+j] = P[i][j]

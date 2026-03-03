@@ -23,13 +23,14 @@ The filter runs at 1kHz (1ms update rate) and continuously refines parameter est
 ```
 MotorKalmanEstimation/
 ├── MotorKalmanEstimation.ino  # Main Arduino sketch
-├── ekf_wrapper.h              # C++ wrapper for EKF
-├── matrix_ops.h               # Matrix operations
-├── motor_ekf.c                # CasADi-generated dynamics
+├── ekf_wrapper.h              # Thin C++ wrapper (calls CasADi functions)
+├── motor_ekf.cpp              # CasADi-generated EKF functions
 ├── motor_ekf.h                # CasADi header
 ├── kalman_info.txt            # Generated code documentation
 └── README.md                  # This file
 ```
+
+**Key improvement**: All matrix operations (prediction, update, Jacobians, etc.) are done by optimized CasADi-generated C++ code. The wrapper is just ~140 lines of simple glue code!
 
 ## Setup Instructions
 
@@ -222,15 +223,23 @@ float R_diag[N_MEAS] = {
 Measure actual sensor noise and adjust accordingly.
 
 ### Parameter Constraints
-Prevents unrealistic estimates:
+
+**Easy to adjust** - located in `ekf_wrapper.h` (lines 30-40):
 ```cpp
-x[3] = constrain(x[3], 0.1, 100.0);   // R
-x[4] = constrain(x[4], 1e-6, 1.0);    // L
-x[5] = constrain(x[5], 0.01, 10.0);   // Ke
-x[6] = constrain(x[6], 0.01, 10.0);   // Kt
+// PARAMETER BOUNDS - Adjust these for your motor!
+float R_min = 0.1, R_max = 100.0;      // Resistance (Ω)
+float L_min = 1e-6, L_max = 1.0;       // Inductance (H)
+float Ke_min = 0.01, Ke_max = 10.0;    // Back-EMF (V·s/rad)
+float Kt_min = 0.01, Kt_max = 10.0;    // Torque constant (N·m/A)
 ```
 
-Adjust ranges based on your motor specifications.
+**No need to regenerate CasADi code** - just edit these values directly!
+
+Typical ranges for small DC motors:
+- R: 1-20 Ω
+- L: 0.1-10 mH (100e-6 to 0.01 H)
+- Ke: 0.01-1.0 V·s/rad
+- Kt: 0.01-1.0 N·m/A
 
 ## Performance Notes
 

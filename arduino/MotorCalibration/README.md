@@ -13,12 +13,12 @@ Offline motor parameter identification using classical tests.
 
 ### 1. Step Response Test (~100ms)
 - **Estimates**: L (inductance)
-- **Method**: Apply voltage step with rotor blocked, measure current rise time
+- **Method**: Apply voltage step, measure current rise time (rotor stays nearly stationary due to inertia and brief test duration)
 - **Accuracy**: ±5-30% (depends on current sensor noise and sampling rate)
 
 ### 2. Locked Rotor Test (~500ms)
 - **Estimates**: R (resistance)
-- **Method**: Apply DC voltage with rotor blocked, measure steady-state current
+- **Method**: Apply DC voltage, measure steady-state current (rotor stays nearly stationary due to brief test duration)
 - **Accuracy**: ±1-5%
 
 ### 3. No-Load Test (~3s)
@@ -51,7 +51,7 @@ Offline motor parameter identification using classical tests.
 
 1. Upload sketch to ESP32 Nano
 2. Open Serial Monitor (115200 baud)
-3. **Ensure motor is free to spin!**
+3. **Ensure motor is free to spin!** (No mechanical blocking needed - tests 1 and 2 are brief enough that the rotor won't accelerate significantly due to inertia)
 4. Press any key to start
 5. Wait for all tests to complete (~4 seconds)
 6. Record parameter estimates from serial output
