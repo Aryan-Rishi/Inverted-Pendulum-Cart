@@ -1,0 +1,25 @@
+Motor EKF Generated Code
+========================
+
+State vector (n=7):
+  x[0] = theta (rad)
+  x[1] = omega (rad/s)
+  x[2] = i (A)
+  x[3] = R (Ohm)
+  x[4] = L (H)
+  x[5] = Ke (V·s/rad)
+  x[6] = Kt (N·m/A)
+
+Measurements (n=2):
+  z[0] = theta (rad)
+  z[1] = i (A)
+
+Inputs (n=2):
+  u[0] = V (Volts)
+  u[1] = T_load (N·m)
+
+Functions:
+  dynamics(x, u) -> x_next
+  jacobian_F(x, u) -> F (7x7)
+  measurement(x) -> h
+  jacobian_H(x) -> H (2x7)
