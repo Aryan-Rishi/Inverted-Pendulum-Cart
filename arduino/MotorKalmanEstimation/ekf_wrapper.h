@@ -33,19 +33,19 @@ private:
   // ===================================================================
   // PARAMETER BOUNDS - Adjust these for your motor!
   // ===================================================================
-  float R_min = 0.1, R_max = 100.0;      // Resistance (Ω)
-  float L_min = 1e-6, L_max = 1.0;       // Inductance (H)
-  float Ke_min = 0.01, Ke_max = 10.0;    // Back-EMF (V·s/rad)
-  float Kt_min = 0.01, Kt_max = 10.0;    // Torque constant (N·m/A)
+  casadi_real R_min = 0.1, R_max = 100.0;      // Resistance (Ω)
+  casadi_real L_min = 1e-6, L_max = 1.0;       // Inductance (H)
+  casadi_real Ke_min = 0.01, Ke_max = 10.0;    // Back-EMF (V·s/rad)
+  casadi_real Kt_min = 0.01, Kt_max = 10.0;    // Torque constant (N·m/A)
 
 public:
-  MotorEKF(float rotor_inertia, float damping, float gearbox) {
+  MotorEKF(casadi_real rotor_inertia, casadi_real damping, casadi_real gearbox) {
     // Motor constants are baked into generated code
     // Initialize default noise covariances
     setDefaultNoiseCovariances();
   }
 
-  void initialize(float x0[N_STATES], float P0_diag[N_STATES]) {
+  void initialize(casadi_real x0[N_STATES], casadi_real P0_diag[N_STATES]) {
     // Initialize state
     for (int i = 0; i < N_STATES; i++) {
       x[i] = x0[i];
@@ -62,7 +62,7 @@ public:
 
   void setDefaultNoiseCovariances() {
     // Process noise Q (diagonal)
-    float Q_diag[N_STATES] = {
+    casadi_real Q_diag[N_STATES] = {
       1e-4,   // theta
       1e-2,   // omega
       1e-2,   // i
@@ -73,7 +73,7 @@ public:
     };
 
     // Measurement noise R (diagonal)
-    float R_diag[N_MEAS] = {
+    casadi_real R_diag[N_MEAS] = {
       0.01 * 0.01,  // theta (rad)
       0.05 * 0.05   // i (A)
     };
@@ -95,7 +95,7 @@ public:
     }
   }
 
-  void step(float u[N_INPUTS], float z[N_MEAS], float dt) {
+  void step(casadi_real u[N_INPUTS], casadi_real z[N_MEAS], casadi_real dt) {
     // Temporary storage
     casadi_real x_pred[N_STATES];
     casadi_real P_pred[N_STATES * N_STATES];
@@ -131,17 +131,17 @@ public:
     }
   }
 
-  float getState(int index) {
+  casadi_real getState(int index) {
     return x[index];
   }
 
-  void getStateVector(float x_out[N_STATES]) {
+  void getStateVector(casadi_real x_out[N_STATES]) {
     for (int i = 0; i < N_STATES; i++) {
       x_out[i] = x[i];
     }
   }
 
-  void getCovariance(float P_out[N_STATES][N_STATES]) {
+  void getCovariance(casadi_real P_out[N_STATES][N_STATES]) {
     for (int i = 0; i < N_STATES; i++) {
       for (int j = 0; j < N_STATES; j++) {
         P_out[i][j] = P[i * N_STATES + j];
