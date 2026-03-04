@@ -172,6 +172,16 @@ After running, record final estimates and create a parameters file:
 
 Use these in your pendulum control code.
 
+## Next Steps (Hardware Control Workflow)
+
+Once you have attained the final converged estimates for $R$, $L$, $K_e$, and $K_t$ from the Serial Monitor, you are ready to generate the actual **Balancing Controller** for the inverted pendulum.
+
+1) Open `COMP0216-Systems-Engineering/python_modelling/generate_pendulum_ekf_lqr.py`.
+2) Locate the system parameter definitions at the top of the file (e.g. `m_R0`, `m_L0`, `m_Ke0`).
+3) Replace the default values with the **exact physical numbers** you just characterised.
+4) Run the Python script. This will mathematically lock your cart's physical constants into a bespoke C++ CasADi kinematics file.
+5) Flash the newly generated `inverted_pendulum_control` sketch to your Arduino to begin balancing!
+
 ## Troubleshooting
 
 **Parameters diverge**:
