@@ -238,4 +238,31 @@ Measure actual sensor noise and adjust accordingly.
 ```cpp
 // PARAMETER BOUNDS - Adjust these for your motor!
 float R_min = 0.1, R_max = 100.0;      // Resistance (Ω)
-float L_min = 1e-6, L_max = 1.0;       // Inductance
+float L_min = 1e-6, L_max = 1.0;       // Inductance (H)
+float Ke_min = 0.01, Ke_max = 10.0;    // Back-EMF (V·s/rad)
+float Kt_min = 0.01, Kt_max = 10.0;    // Torque constant (N·m/A)
+```
+
+**No need to regenerate CasADi code** - just edit these values directly!
+
+Typical ranges for small DC motors:
+- R: 1-20 Ω
+- L: 0.1-10 mH (100e-6 to 0.01 H)
+- Ke: 0.01-1.0 V·s/rad
+- Kt: 0.01-1.0 N·m/A
+
+## Performance Notes
+
+- Update rate: 1kHz (1ms)
+- CPU usage: ~40-50% on ESP32 @ 240MHz
+- Memory: ~3KB RAM
+- Convergence time:
+  - R, Ke: 2-5 seconds
+  - Kt: 8-12 seconds
+  - L: Does not converge reliably
+
+## See Also
+
+- `MotorCalibration/` - Offline calibration tests
+- `MOTOR_CHARACTERIZATION_WORKFLOW.md` - Complete workflow guide
+- `test_L_observability.py` - Mathematical analysis of L observability

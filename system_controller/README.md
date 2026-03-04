@@ -80,4 +80,9 @@ The following metrics were gathered under **identical test conditions**:
 ![PID Performance](../outputs/performance_PIDController.png)
 
 #### MPC Controller
-![MPC Behaviour](../outputs/behaviour_MPCCo
+![MPC Behaviour](../outputs/behaviour_MPCController.png)
+![MPC Performance](../outputs/performance_MPCController.png)
+
+#### Pole Placement Controller
+![Pole Placement Behaviour](../outputs/behaviour_PolePlacementController.png)
+![Pole Placement Performance](../outputs/performance_PolePlacementController.png)
