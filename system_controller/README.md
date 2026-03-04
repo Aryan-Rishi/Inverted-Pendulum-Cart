@@ -30,7 +30,7 @@ Each controller was tuned using a specific strategy to ensure stability and perf
 ### 3. Pole Placement
 *   **Method**: Ackermann's Formula.
 *   **Target Poles**: All four closed-loop poles were placed at **-1.0** (`[-1, -1, -1, -1]`).
-*   **Rationale**: Placing poles at -1.0 ensures a non-oscillatory, critically damped response with a natural frequency of approx 1 rad/s. This is a conservative "slow and steady" approach compared to the aggressive LQR behavior.
+*   **Rationale**: Placing poles at -1.0 ensures a non-oscillatory, critically damped response with a natural frequency of approx 1 rad/s. This is a conservative "slow and steady" approach compared to the aggressive LQR behaviour.
 *   **Result**: `K = [-0.4657, -1.3782, -24.7795, -6.5860]`.
 
 ### 4. MPC (Model Predictive Control)
@@ -66,19 +66,23 @@ The following metrics were gathered under **identical test conditions**:
 
 2.  **Computational Cost**:
     *   **LQR, PID, Pole Placement**: These are essentially instant matrix multiplications ($\mathcal{O}(1)$), taking negligible time ($< 2 \mu s$). They are suitable for microcontrollers running at >10kHz.
-    *   **MPC**: This controller solves an optimization problem (SLSQP) at every step. It averages **4.3ms** per step. Since the simulation timestep is **2ms** (500Hz), strictly speaking, the Python implementation of MPC is **too slow for real-time** use at this frequency (requires $<2ms$).
+    *   **MPC**: This controller solves an optimisation problem (SLSQP) at every step. It averages **4.3ms** per step. Since the simulation timestep is **2ms** (500Hz), strictly speaking, the Python implementation of MPC is **too slow for real-time** use at this frequency (requires $<2ms$).
         *   *Optimisation*: For real deployment, MPC would need C++ implementation to reach sub-millisecond times.
 
 ### Performance Plots
 
 #### LQR Controller
 ![LQR Behaviour](../outputs/behaviour_LQRController.png)
+![LQR Performance](../outputs/performance_LQRController.png)
 
 #### PID Controller
 ![PID Behaviour](../outputs/behaviour_PIDController.png)
+![PID Performance](../outputs/performance_PIDController.png)
 
 #### MPC Controller
 ![MPC Behaviour](../outputs/behaviour_MPCController.png)
+![MPC Performance](../outputs/performance_MPCController.png)
 
 #### Pole Placement Controller
 ![Pole Placement Behaviour](../outputs/behaviour_PolePlacementController.png)
+![Pole Placement Performance](../outputs/performance_PolePlacementController.png)
