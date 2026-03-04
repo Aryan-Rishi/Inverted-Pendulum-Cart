@@ -31,19 +31,3 @@ Starting from a 15 degree angle
 
 ### Mission C
 ![Mission A](animations/mission_C_LQRController.gif)
-
-## Hardware Implementation
-
-The hardware controller for the real inverted pendulum on the ESP32 is implemented using a **Hybrid Intelligence** approach via **CasADi**.
-The mathematical estimators (Extended Kalman Filter) and the Linear Quadratic Regulator control action are automatically generated as highly optimised C++ operations from the core Python models.
-
-### Hardware Workflow (3 Steps)
-Because the motor physics and the cart kinematics are inherently different problems, the hardware deployment is split into three completely isolated steps:
-1. **Characterise (`arduino/MotorKalmanEstimation/`)**: Flash this script first while the cart is stationary. It uses an EKF to print the fundamental electrical traits ($R, L, K_e, K_t$) of your exact motor to the Serial Monitor.
-2. **Generate (`python_modelling/generate_pendulum_ekf_lqr.py`)**: Put those printed traits into this script and run it. It generates the bespoke C++ mathematical arrays for your exact physical cart.
-3. **Balance (`arduino/inverted_pendulum_control/`)**: Flash this sketch. It imports the arrays you just generated and runs the live balancing loop.
-
-### Wi-Fi Tuning
-The `inverted_pendulum_control` system is additionally designed for wireless tuning over local Wi-Fi. The LQR $K$ matrix and desired target position can be transmitted instantly using a UDP Python script (`arduino_tuner.py`), circumventing the need to re-compile or re-flash the Arduino code between iterations. 
-
-For full instructions, see the [Hardware Tuning Guide](arduino/inverted_pendulum_control/TUNING_GUIDE.md). You can also automatically tune the physical cart using Gemini AI—see [GCL Hardware Tuning](../gcl_tool/GCL_HARDWARE_TUNING.md).

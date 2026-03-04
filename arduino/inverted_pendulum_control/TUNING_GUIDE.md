@@ -19,32 +19,43 @@ Tuning parameters (such as the LQR Gain Matrix $K$) can be hot-swapped over Wi-F
 
 ## Step 1: Flashing the ESP32
 1) Open `inverted_pendulum_control.ino` in your Arduino IDE.
-2) Modify the network credentials `ssid` and `password` to match your local Wi-Fi router.
-3) Compile and flash the sketch to the ESP32 Nano. 
-4) Open the Serial Monitor (115200 baud). Once connected, the ESP32 will print its local IP address. Note this address down.
+2) Compile and flash the sketch to the ESP32 Nano. 
+3) Leave the USB data cable plugged in; this connection will be used for both power and live telemetry/tuning. Note down the **COM Port** (e.g., `COM3`, `/dev/ttyUSB0`, or `/dev/cu.usbserial-...`) that the Arduino is connected to.
 
-## Step 2: Wireless Tuning
-The control loop runs at a fixed frequency (e.g., 200Hz). It expects a target position and an initialied LQR Gain matrix $K$. By default, $K$ is initialised to zero, so the pendulum will not attempt to balance until you send tuning parameters.
+## Step 2: Wired USB Tuning
+The control loop runs at a fixed frequency (e.g., 200Hz). It expects a target position and an initialised LQR Gain matrix $K$. By default, $K$ is initialised to zero, so the pendulum will not attempt to balance until you send tuning parameters.
 
 To send tuning parameters from your laptop to the robot:
 1) Navigate to the root directory where the tuner script is located.
-2) Execute `arduino_tuner.py` targeting the documented IP address.
+2) Execute `arduino_tuner.py` targeting your specific USB serial port.
+3) **CRITICAL:** Before sending new matrices, engage Tuning Mode to disable the motors and prevent violent kickbacks.
 
-**Sending $K$ Gains:**
+**Sending $K$ Gains Safely:**
 You can pass the 12 floating-point constants comprising the 2x6 $K$ matrix natively using the `--k` flag.
 ```bash
-python3 arduino_tuner.py --ip 192.168.1.100 --k "10.5 1.2 -30.0 4.1 0.0 0.0 10.5 1.2 -30.0 4.1 0.0 0.0"
+python3 arduino_tuner.py --port /dev/ttyUSB0 --tune on
+python3 arduino_tuner.py --port /dev/ttyUSB0 --k "10.5 1.2 -30.0 4.1 0.0 0.0 10.5 1.2 -30.0 4.1 0.0 0.0"
+python3 arduino_tuner.py --port /dev/ttyUSB0 --tune off
 ```
 
 **Sending Target Positions:**
 You can instruct the pendulum to move to a new cart location across the surface:
 ```bash
-python3 arduino_tuner.py --ip 192.168.1.100 --target 0.5
+python3 arduino_tuner.py --port /dev/ttyUSB0 --target 0.5
 ```
 
+### Alternative: Manual Tuning via Arduino IDE
+If you prefer not to use the Python script, you can send commands directly from the **Arduino IDE Serial Monitor**:
+1) Open the Serial Monitor (**Tools > Serial Monitor**) and ensure the baud rate is **115200**.
+2) CRITICALLY, ensure the line-ending dropdown is set to **Newline** or **Both NL & CR**. 
+3) Type `TUNE ON` and hit Enter. The motors will deactivate.
+4) Paste your array (e.g., `K 10.5 1.2 -30.0 4.1 0.0 0.0 10.5 1.2 -30.0 4.1 0.0 0.0`) and hit Enter to update the gains.
+5) Type `TUNE OFF` and hit Enter to resume balancing.
+6) You can command targets and missions manually by typing `TARGET 0.5` or `MISSION C`.
+
 ## Troubleshooting
-**Wi-Fi connection fails:** 
-Verify the computer and the ESP32 are connected to the same local Subnet. Many university or enterprise Wi-Fi networks block UDP peer-to-peer traffic. If blocked, consider hosting a Mobile Hotspot from your laptop for the ESP32 to connect to.
+**Serial Port Access Denied:**
+Ensure the Arduino IDE's "Serial Monitor" is completely closed before running `arduino_tuner.py`. Only one program can lock onto a serial port at once.
 
 **Pendulum oscillates violently on startup:**
 The default control matrix $K$ is zero, but if you send parameters that destabilise the system, the hardware might rattle. Use a trusted initial $K$ matrix derived exclusively from the GCL simulation software before engaging the motors.
