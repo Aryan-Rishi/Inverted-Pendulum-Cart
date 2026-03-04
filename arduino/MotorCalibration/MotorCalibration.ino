@@ -26,12 +26,14 @@
 MotoronI2C mc;
 RotaryEncoder motorEnc(D2, D3);
 #define CURRENT_SENS_PIN A3
-#define MOTOR_ID 1
+#define MOTOR_ID 2
 
 // Calibration constants - ADJUST THESE
-const float CURRENT_SCALE = 0.01;  // Amps per ADC count - CALIBRATE THIS!
+// const float CURRENT_SCALE = 0.01;  // Amps per ADC count - CALIBRATE THIS!
+#define CURRENT_SCALING_1(val) ((float)(2048 - val) * 0.00172f)
+#define CURRENT_SCALING_2(val) ((float)(2048 - val) * 0.00159f)
 const float ENCODER_CPR = 408.0;   // Counts per revolution (48*34/4)
-const float VOLTAGE_TO_SPEED = 800.0 / 12.0;  // Motor speed units per volt
+const float VOLTAGE_TO_SPEED = 800.0 / 10.9;  // Motor speed units per volt
 
 // Motor parameters (to be estimated)
 float R_est = 0;
@@ -73,6 +75,8 @@ void setup() {
   mc.clearMotorFaultUnconditional();
   mc.setMaxAcceleration(MOTOR_ID, 0);
   mc.setMaxDeceleration(MOTOR_ID, 0);
+
+  mc.setBraking(MOTOR_ID, 0);
 
   // Initialize encoder
   motorEnc.setEncoderType(EncoderType::HAS_PULLUP);
@@ -134,29 +138,31 @@ void startStepResponseTest() {
   Serial.println(F("Applying voltage step to measure L..."));
   Serial.println(F("(Rotor will be held stationary)"));
 
-  current_test = TEST_STEP_RESPONSE;
-  test_start_time = millis();
-  n_samples = 0;
-
   // High damping to block rotor
   mc.setSpeed(MOTOR_ID, 0);
   delay(100);
+
+  current_test = TEST_STEP_RESPONSE;
+  n_samples = 0;
+  test_start_time = millis();
 }
 
 void runStepResponseTest() {
   unsigned long t_ms = millis() - test_start_time;
   float t_s = t_ms / 1000.0;
+  static bool applied_step = false;
 
   if (t_ms < 100) {
     // Apply step voltage at t=0
-    if (t_ms == 0) {
-      mc.setSpeed(MOTOR_ID, (int16_t)(3.0 * VOLTAGE_TO_SPEED));  // 3V step
+    if (!applied_step) {
+      applied_step = true;
+      mc.setSpeed(MOTOR_ID, (int16_t)(1.0 * VOLTAGE_TO_SPEED));  // 3V step
     }
 
     // Sample at 10kHz (0.1ms intervals)
     if (n_samples < MAX_SAMPLES) {
       time_buffer[n_samples] = t_s;
-      current_buffer[n_samples] = analogRead(CURRENT_SENS_PIN) * CURRENT_SCALE;
+      current_buffer[n_samples] = CURRENT_SCALING_1(analogRead(CURRENT_SENS_PIN));
       n_samples++;
     }
 
@@ -175,6 +181,9 @@ void runStepResponseTest() {
 }
 
 void analyzeStepResponse() {
+  Serial.print("Number of samples: ");
+  Serial.println(n_samples);
+
   // Find steady-state current (last 10 samples)
   float i_ss = 0;
   for (int i = n_samples - 10; i < n_samples; i++) {
@@ -196,7 +205,7 @@ void analyzeStepResponse() {
   // Estimate L from tau and known V, i_ss
   // V = i_ss * R  =>  R = V / i_ss
   // tau = L / R  =>  L = tau * R
-  float V_step = 3.0;
+  float V_step = 1.0;
   float R_temp = V_step / i_ss;
   L_est = tau * R_temp;
 
@@ -225,7 +234,7 @@ void startLockedRotorTest() {
   test_start_time = millis();
   n_samples = 0;
 
-  mc.setSpeed(MOTOR_ID, (int16_t)(2.0 * VOLTAGE_TO_SPEED));  // 2V DC
+  mc.setSpeed(MOTOR_ID, (int16_t)(1.0 * VOLTAGE_TO_SPEED));  // 2V DC
 }
 
 void runLockedRotorTest() {
@@ -234,9 +243,9 @@ void runLockedRotorTest() {
 
   if (t_ms < 500) {
     // Sample current
-    if (n_samples < MAX_SAMPLES && t_ms % 1 == 0) {  // 1ms sampling
+    if (n_samples < MAX_SAMPLES) {  // 1ms sampling
       time_buffer[n_samples] = t_s;
-      current_buffer[n_samples] = analogRead(CURRENT_SENS_PIN) * CURRENT_SCALE;
+      current_buffer[n_samples] = CURRENT_SCALING_1(analogRead(CURRENT_SENS_PIN));
       n_samples++;
     }
 
@@ -255,6 +264,8 @@ void runLockedRotorTest() {
 }
 
 void analyzeLockedRotor() {
+  Serial.print("Number of samples: ");
+  Serial.println(n_samples);
   // Steady-state current (last 100ms of samples)
   float i_ss = 0;
   int n_avg = min(100, n_samples - 1);
@@ -265,7 +276,7 @@ void analyzeLockedRotor() {
   i_ss /= n_avg;
 
   // R = V / i_ss
-  float V_applied = 2.0;
+  float V_applied = 1.0;
   R_est = V_applied / i_ss;
 
   Serial.print(F("Steady-state current: "));
@@ -288,7 +299,7 @@ void startNoLoadTest() {
   test_start_time = millis();
   n_samples = 0;
 
-  mc.setSpeed(MOTOR_ID, (int16_t)(6.0 * VOLTAGE_TO_SPEED));  // 6V spinup
+  mc.setSpeed(MOTOR_ID, 800);  // Max V spinup
 }
 
 void runNoLoadSpinup() {
@@ -301,7 +312,8 @@ void runNoLoadSpinup() {
     Serial.println(F("Phase 2: Coasting down (measuring back-EMF)..."));
 
     // Stop voltage, let motor coast
-    mc.setSpeed(MOTOR_ID, 0);
+    // mc.setSpeed(MOTOR_ID, 0);
+    mc.coastNow();
 
     current_test = TEST_NO_LOAD_COAST;
     test_start_time = millis();
@@ -315,7 +327,7 @@ void runNoLoadCoast() {
 
   if (t_ms < 2000) {
     // Sample velocity and current during coast
-    if (n_samples < MAX_SAMPLES && t_ms % 2 == 0) {  // 2ms sampling
+    if (n_samples < MAX_SAMPLES && (int)t_ms % 2 == 0) {  // 2ms sampling
       time_buffer[n_samples] = t_s;
 
       // Get velocity from encoder (differentiate position)
@@ -329,15 +341,13 @@ void runNoLoadCoast() {
         float denc = enc_now - enc_prev;
         velocity_buffer[n_samples] = (denc / ENCODER_CPR) * 2 * PI / dt;  // rad/s
 
-        current_buffer[n_samples] = analogRead(CURRENT_SENS_PIN) * CURRENT_SCALE;
+        current_buffer[n_samples] = CURRENT_SCALING_1(analogRead(CURRENT_SENS_PIN));
 
         enc_prev = enc_now;
         t_prev = t_now;
         n_samples++;
       }
     }
-
-    delay(2);
   } else {
     // Analyze no-load test
     analyzeNoLoad();
@@ -354,11 +364,21 @@ void analyzeNoLoad() {
   float sum_omega = 0, sum_i = 0, sum_omega_i = 0, sum_omega2 = 0;
   int n_valid = 0;
 
+  Serial.print("Number of samples: ");
+  Serial.println(n_samples);
   // Use middle portion of coast (avoid transients)
-  int start_idx = n_samples / 5;
+  int start_idx = 0;
   int end_idx = n_samples / 2;
 
-  for (int i = start_idx; i < end_idx; i++) {
+  for (int i = start_idx; i < end_idx; ++i) {
+    //Serial.println(velocity_buffer[i]);
+    // Forward moving mean to smooth encoder step discontinuities
+    #define N_MOVMEAN 20
+    for (int j = i+1; j < i+N_MOVMEAN && j < end_idx; ++j) {
+      velocity_buffer[i] += velocity_buffer[j];
+    }
+    velocity_buffer[i] /= N_MOVMEAN;
+    
     if (abs(velocity_buffer[i]) > 1.0) {  // Only use significant velocities
       sum_omega += velocity_buffer[i];
       sum_i += current_buffer[i];
