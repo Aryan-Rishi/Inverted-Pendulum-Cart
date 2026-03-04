@@ -47,4 +47,7 @@ python3 arduino_tuner.py --ip 192.168.1.100 --target 0.5
 Verify the computer and the ESP32 are connected to the same local Subnet. Many university or enterprise Wi-Fi networks block UDP peer-to-peer traffic. If blocked, consider hosting a Mobile Hotspot from your laptop for the ESP32 to connect to.
 
 **Pendulum oscillates violently on startup:**
-The default control matrix $K$ is zero, but if you send parameters that destabilise the system, the hardware might rattle. Use a trusted initial $K$ matrix derived exclusively from the GCL simulation software 
+The default control matrix $K$ is zero, but if you send parameters that destabilise the system, the hardware might rattle. Use a trusted initial $K$ matrix derived exclusively from the GCL simulation software before engaging the motors.
+
+**Cannot compile CasADi references:**
+Ensure that `kalman.cpp` and `pendulum_ekf_lqr.cpp` share the directory with the main `.ino` file to be bundled correctly by the Arduino compiler.
