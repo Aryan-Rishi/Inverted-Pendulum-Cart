@@ -144,13 +144,14 @@ void loop() {
     int16_t speed = (int16_t)((u_applied[0] / 12.0) * 800.0);
     mc.setSpeed(1, speed);
 
-    // Optional: UDP Telemetry streaming back to laptop
-    /*
-    udp.beginPacket(udp.remoteIP(), udp.remotePort());
-    udp.print("STATE ");
-    for(int i=0; i<6; i++) { udp.print(kf.x_est[i]); udp.print(" "); }
-    udp.print(" U "); udp.print(u_applied[0]);
-    udp.endPacket();
-    */
+    // Live Serial Telemetry streaming back to the laptop
+    // This allows hardware_evaluator.py to score the pendulum's wobbles!
+    Serial.print("STATE ");
+    for (int i = 0; i < 6; i++) {
+      Serial.print(kf.x_est[i], 4);
+      Serial.print(" ");
+    }
+    Serial.print("U ");
+    Serial.println(u_applied[0], 2);
   }
 }
