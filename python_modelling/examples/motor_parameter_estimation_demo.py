@@ -35,7 +35,7 @@ def quantize_encoder(angle: float, encoder_steps: int = 2048) -> float:
     """
     steps_per_rad = encoder_steps / (2 * np.pi)
     step = np.round(angle * steps_per_rad)
-    return step / steps_per_rad
+    return (step / steps_per_rad)
 
 
 def add_measurement_noise(angle: float, current: float,
@@ -71,7 +71,7 @@ def run_parameter_estimation_demo(generate_cpp: bool = False):
 
     # Simulation parameters
     Ts = 0.002  # Sample time (2 ms)
-    T_sim = 10.0  # Simulation duration (s)
+    T_sim = 20.0  # Simulation duration (s)
     N = int(T_sim / Ts)
 
     # True motor parameters
@@ -124,10 +124,10 @@ def run_parameter_estimation_demo(generate_cpp: bool = False):
         0.01,   # theta uncertainty
         0.1,    # omega uncertainty
         0.1,    # i uncertainty
-        0.001,  # Kt uncertainty (smaller, more confident)
-        0.001,  # Ke uncertainty (smaller, more confident)
-        0.1,    # R uncertainty (smaller, more confident)
-        1e-7    # L uncertainty (smaller, more confident)
+        0.01,  # Kt uncertainty (smaller, more confident)
+        0.01,  # Ke uncertainty (smaller, more confident)
+        0,    # R uncertainty (smaller, more confident)
+        1e-5    # L uncertainty (smaller, more confident)
     ])
 
     estimator.initialize(x0, P0)
@@ -158,6 +158,20 @@ def run_parameter_estimation_demo(generate_cpp: bool = False):
         elif t < 7.0:
             return 3.0  # Medium voltage
         elif t < 8.5:
+            return 5.0  # Higher voltage
+        elif t < 10:
+            return 6.0  # High voltage start
+        elif t < 10.5:
+            return 0.0  # Coast to observe back-EMF
+        elif t < 12:
+            return -4.0  # Reverse
+        elif t < 12.5:
+            return 0.0  # Coast again
+        elif t < 14.5:
+            return 5.0 * np.sin(2 * np.pi * 1.0 * t)  # Sinusoidal (faster)
+        elif t < 15.5:
+            return 3.0  # Medium voltage
+        elif t < 17:
             return 5.0  # Higher voltage
         else:
             return 0.0  # Final coast

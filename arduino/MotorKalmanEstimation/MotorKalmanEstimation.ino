@@ -21,7 +21,7 @@ RotaryEncoder motorEnc(D2, D3);
 #define MOTOR_ID 2
 
 // Calibration constants - ADJUST THESE FOR YOUR SETUP
-const casadi_real CURRENT_SCALE = 0.01; // Amps per ADC count - CALIBRATE THIS
+#define CURRENT_SCALE(val) ((casadi_real)(val - 2048) * 0.00172f)
 const casadi_real ENCODER_CPR = 408.0;  // Counts per revolution (48*34/4)
 const casadi_real VOLTAGE_TO_SPEED = 800.0 / 12.0; // Motor speed units per volt
 
@@ -60,6 +60,22 @@ casadi_real getExcitationVoltage(casadi_real t) {
     return 5.0 * sin(2 * PI * 0.5 * t); // Sinusoid
   } else if (t < 11.0) {
     return 3.0;
+  } 
+  // Second pass to further improve estimation
+  else if (t < 13) {
+    return 6.0; // High voltage start
+  } else if (t < 13.5) {
+    return 0.0; // Coast (observe back-EMF)
+  } else if (t < 15) {
+    return -5.0; // Reverse
+  } else if (t < 15.5) {
+    return 0.0; // Coast again
+  } else if (t < 18) {
+    return (sin(2 * PI * 2 * t) > 0) ? 4.0 : -4.0;
+  } else if (t < 20) {
+    return 5.0 * sin(2 * PI * 0.5 * t); // Sinusoid
+  } else if (t < 22) {
+    return 3.0;
   } else {
     return 0.0; // Stop
   }
@@ -84,7 +100,7 @@ void setup() {
 
   // Initialize encoder
   motorEnc.setEncoderType(EncoderType::HAS_PULLUP);
-  motorEnc.setBoundaries(1, (long)ENCODER_CPR, true);
+  motorEnc.setBoundaries(0, (long)ENCODER_CPR - 1, true);
   motorEnc.begin(false);
 
   // Initialize EKF with rough parameter guesses
@@ -92,11 +108,7 @@ void setup() {
       0.0,  // theta
       0.0,  // omega
       0.0,  // i
-      // 8.36445,  // R (guess)
-      // 7876.78e-6, // L (guess)
-      // 1e-4, // Ke (guess)
-      // 0.38  // Kt (guess)
-      0.1001,
+      0.1001, // MEASURE THIS ----------------------------------------
       94720.35e-6,
       0.01,
       0.01
@@ -106,10 +118,10 @@ void setup() {
       0.01,  // theta uncertainty
       0.1,   // omega uncertainty
       0.1,   // i uncertainty
-      0.1,   // R uncertainty
+      0,   // R uncertainty
       1e-7,  // L uncertainty
-      0.001, // Ke uncertainty
-      0.001  // Kt uncertainty
+      0.01, // Ke uncertainty
+      0.01  // Kt uncertainty
   };
 
   ekf.initialize(x0, P0_diag);
@@ -135,7 +147,11 @@ void loop() {
     // Get excitation voltage
     casadi_real V_cmd = getExcitationVoltage(t);
     int16_t speed_cmd = (int16_t)(V_cmd * VOLTAGE_TO_SPEED);
-    mc.setSpeed(MOTOR_ID, speed_cmd);
+    if (speed_cmd == 0) // M3S256 does not support individual coasting, so force full coast.
+                        // Fine since only testing 1 motor
+      mc.coastNow();
+    else
+      mc.setSpeed(MOTOR_ID, speed_cmd);
 
     // Read sensors
     uint32_t encoder_raw = motorEnc.getEncoderValue();
@@ -143,7 +159,7 @@ void loop() {
 
     // Convert to physical units
     casadi_real theta = (encoder_raw / ENCODER_CPR) * 2 * PI; // Radians
-    casadi_real i_meas = current_adc * CURRENT_SCALE;         // Amps
+    casadi_real i_meas = CURRENT_SCALE(current_adc);         // Amps
 
     // Handle encoder wraparound
     if (encoder_raw < encoder_prev &&
@@ -191,7 +207,7 @@ void loop() {
     lastUpdate = now;
 
     // Stop after 15 seconds
-    if (t > 15.0) {
+    if (t > 25.0) {
       mc.setSpeed(MOTOR_ID, 0);
       Serial.println();
       Serial.println(F("=== FINAL PARAMETER ESTIMATES ==="));
