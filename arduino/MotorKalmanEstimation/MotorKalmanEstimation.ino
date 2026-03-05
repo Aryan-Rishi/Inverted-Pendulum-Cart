@@ -22,20 +22,20 @@ RotaryEncoder motorEnc(D2, D3);
 
 // Calibration constants - ADJUST THESE FOR YOUR SETUP
 #define CURRENT_SCALE(val) ((casadi_real)(val - 2048) * 0.00172f)
-const casadi_real ENCODER_CPR = 408.0;  // Counts per revolution (48*34/4)
-const casadi_real VOLTAGE_TO_SPEED = 800.0 / 12.0; // Motor speed units per volt
+const casadi_real ENCODER_CPR = 48 * 34 / 4;        // Counts per revolution
+const casadi_real VOLTAGE_TO_SPEED = 800.0 / 12.0;  // Motor speed units per volt
 
 // Motor physical constants
-const casadi_real J = 1e-4; // Rotor inertia (kg·m²)
-const casadi_real b = 1e-5; // Damping (N·m·s)
-const casadi_real G = 1.0;  // Gearbox ratio
+const casadi_real J = 1e-4;  // Rotor inertia (kg·m²)
+const casadi_real b = 1e-5;  // Damping (N·m·s)
+const casadi_real G = 1.0;   // Gearbox ratio
 
 // EKF instance
 MotorEKF ekf(J, b, G);
 
 // Timing
 unsigned long lastUpdate = 0;
-const unsigned long DT_MS = 1; // 1ms update rate (1kHz)
+const unsigned long DT_MS = 1;  // 1ms update rate (1kHz)
 const casadi_real DT_S = DT_MS / 1000.0;
 
 // State tracking
@@ -46,38 +46,38 @@ unsigned long encoder_prev = 0;
 casadi_real getExcitationVoltage(casadi_real t) {
   // Designed to excite both electrical and mechanical dynamics
   if (t < 2.0) {
-    return 6.0; // High voltage start
+    return 6.0;  // High voltage start
   } else if (t < 2.5) {
-    return 0.0; // Coast (observe back-EMF)
+    return 0.0;  // Coast (observe back-EMF)
   } else if (t < 4.0) {
-    return -5.0; // Reverse
+    return -5.0;  // Reverse
   } else if (t < 4.5) {
-    return 0.0; // Coast again
+    return 0.0;  // Coast again
   } else if (t < 7.0) {
     // Square wave for electrical excitation
     return (sin(2 * PI * 2 * t) > 0) ? 4.0 : -4.0;
   } else if (t < 9.0) {
-    return 5.0 * sin(2 * PI * 0.5 * t); // Sinusoid
+    return 5.0 * sin(2 * PI * 0.5 * t);  // Sinusoid
   } else if (t < 11.0) {
     return 3.0;
-  } 
+  }
   // Second pass to further improve estimation
   else if (t < 13) {
-    return 6.0; // High voltage start
+    return 6.0;  // High voltage start
   } else if (t < 13.5) {
-    return 0.0; // Coast (observe back-EMF)
+    return 0.0;  // Coast (observe back-EMF)
   } else if (t < 15) {
-    return -5.0; // Reverse
+    return -5.0;  // Reverse
   } else if (t < 15.5) {
-    return 0.0; // Coast again
+    return 0.0;  // Coast again
   } else if (t < 18) {
     return (sin(2 * PI * 2 * t) > 0) ? 4.0 : -4.0;
   } else if (t < 20) {
-    return 5.0 * sin(2 * PI * 0.5 * t); // Sinusoid
+    return 5.0 * sin(2 * PI * 0.5 * t);  // Sinusoid
   } else if (t < 22) {
     return 3.0;
   } else {
-    return 0.0; // Stop
+    return 0.0;  // Stop
   }
 }
 
@@ -87,7 +87,7 @@ void setup() {
     ;
 
   Wire.begin();
-  Wire.setClock(400000UL); // 400kHz I2C
+  Wire.setClock(400000UL);  // 400kHz I2C
 
   // Initialize motor controller
   mc.reinitialize();
@@ -95,33 +95,33 @@ void setup() {
   mc.disableCommandTimeout();
   mc.clearResetFlag();
   mc.clearMotorFaultUnconditional();
-  mc.setMaxAcceleration(MOTOR_ID, 0); // No acceleration limits
+  mc.setMaxAcceleration(MOTOR_ID, 0);  // No acceleration limits
   mc.setMaxDeceleration(MOTOR_ID, 0);
 
   // Initialize encoder
   motorEnc.setEncoderType(EncoderType::HAS_PULLUP);
-  motorEnc.setBoundaries(0, (long)ENCODER_CPR - 1, true);
+  // motorEnc.setBoundaries(0, (long)ENCODER_CPR - 1, true);
   motorEnc.begin(false);
 
   // Initialize EKF with rough parameter guesses
   casadi_real x0[7] = {
-      0.0,  // theta
-      0.0,  // omega
-      0.0,  // i
-      0.1001, // MEASURE THIS ----------------------------------------
-      94720.35e-6,
-      0.01,
-      0.01
+    0.0,     // theta
+    0.0,     // omega
+    0.0,     // i
+    0.1001,  // MEASURE THIS ----------------------------------------
+    94720.35e-6,
+    0.01,
+    0.01
   };
 
   casadi_real P0_diag[7] = {
-      0.01,  // theta uncertainty
-      0.1,   // omega uncertainty
-      0.1,   // i uncertainty
-      0,   // R uncertainty
-      1e-7,  // L uncertainty
-      0.01, // Ke uncertainty
-      0.01  // Kt uncertainty
+    0.01,  // theta uncertainty
+    0.1,   // omega uncertainty
+    0.1,   // i uncertainty
+    0,     // R uncertainty
+    1e-5,  // L uncertainty
+    0.01,  // Ke uncertainty
+    0.01   // Kt uncertainty
   };
 
   ekf.initialize(x0, P0_diag);
@@ -142,13 +142,13 @@ void loop() {
   unsigned long now = millis();
 
   if (now - lastUpdate >= DT_MS) {
-    casadi_real t = now / 1000.0; // Time in seconds
+    casadi_real t = now / 1000.0;  // Time in seconds
 
     // Get excitation voltage
     casadi_real V_cmd = getExcitationVoltage(t);
     int16_t speed_cmd = (int16_t)(V_cmd * VOLTAGE_TO_SPEED);
-    if (speed_cmd == 0) // M3S256 does not support individual coasting, so force full coast.
-                        // Fine since only testing 1 motor
+    if (speed_cmd == 0)  // M3S256 does not support individual coasting, so force full coast.
+                         // Fine since only testing 1 motor
       mc.coastNow();
     else
       mc.setSpeed(MOTOR_ID, speed_cmd);
@@ -158,21 +158,19 @@ void loop() {
     uint32_t current_adc = analogRead(CURRENT_SENS_PIN);
 
     // Convert to physical units
-    casadi_real theta = (encoder_raw / ENCODER_CPR) * 2 * PI; // Radians
-    casadi_real i_meas = CURRENT_SCALE(current_adc);         // Amps
+    casadi_real theta = (encoder_raw / ENCODER_CPR) * 2 * PI;  // Radians
+    casadi_real i_meas = CURRENT_SCALE(current_adc);           // Amps
 
-    // Handle encoder wraparound
-    if (encoder_raw < encoder_prev &&
-        (encoder_prev - encoder_raw) > ENCODER_CPR / 2) {
-      theta += 2 * PI;
-    } else if (encoder_raw > encoder_prev &&
-               (encoder_raw - encoder_prev) > ENCODER_CPR / 2) {
-      theta -= 2 * PI;
-    }
+    // // Handle encoder wraparound
+    // if (encoder_raw < encoder_prev && (encoder_prev - encoder_raw) > ENCODER_CPR / 2) {
+    //   theta += 2 * PI;
+    // } else if (encoder_raw > encoder_prev && (encoder_raw - encoder_prev) > ENCODER_CPR / 2) {
+    //   theta -= 2 * PI;
+    // }
 
     // EKF prediction and update
-    casadi_real u[2] = {V_cmd, 0.0};    // [V, T_load]
-    casadi_real z[2] = {theta, i_meas}; // Measurements
+    casadi_real u[2] = { V_cmd, 0.0 };     // [V, T_load]
+    casadi_real z[2] = { theta, i_meas };  // Measurements
 
     ekf.step(u, z, DT_S);
 
@@ -183,7 +181,7 @@ void loop() {
     casadi_real Kt = ekf.getState(6);
 
     // Log to Serial (can import to Python for analysis)
-    if (step++ % 100 == 0) { // Only bother logging at 10Hz
+    if (step++ % 100 == 0) {  // Only bother logging at 10Hz
       Serial.print(t, 3);
       Serial.print(F(","));
       Serial.print(V_cmd, 2);
@@ -194,7 +192,7 @@ void loop() {
       Serial.print(F(","));
       Serial.print(R, 4);
       Serial.print(F(","));
-      Serial.print(L * 1e6, 2); // Convert to μH
+      Serial.print(L * 1e6, 2);  // Convert to μH
       Serial.print(F(","));
       Serial.print(Ke, 4);
       Serial.print(F(","));
@@ -225,7 +223,7 @@ void loop() {
       Serial.println(F(" N·m/A"));
       Serial.println();
       while (1)
-        ; // Stop
+        ;  // Stop
     }
   }
 }
