@@ -24,10 +24,10 @@ def generate_pendulum_cpp():
         position_sensor=MockSensor(noise=False),
         angle_sensor=MockSensor(noise=False),
         motor_current_limit=50.0, # High limit
-        motor_k_emf=[0.4, 0.4],
-        motor_k_torque=[0.35, 0.4],
-        motor_inductance=[0.01, 0.01],
-        motor_resistance=[4, 4]
+        motor_k_emf=[1.46, 1.46],
+        motor_k_torque=[0.26, 0.26],
+        motor_inductance=[4.982e-3, 4.982e-3],
+        motor_resistance=[4.092, 4.092]
     )
 
     n_states = 6  # [x, x_dot, theta, theta_dot, i1, i2]
