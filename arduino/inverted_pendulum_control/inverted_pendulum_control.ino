@@ -87,7 +87,7 @@ void setup() {
   motorEnc.begin();
   motorEnc.setup([] { motorEnc.readEncoder_ISR(); });
 
-  // Network initialization removed due to ADC2 conflict  // Set default optimal
+  // Network initialisation removed due to ADC2 conflict  // Set default optimal
   // tuned LQR K Matrix
   float tuned_k[12] = {-4.88835152e-05, -6.19864177e-03, -2.12743013e-02,
                        -5.35500955e-03, 1.81066721e-05,  2.05487022e-05,
@@ -129,7 +129,7 @@ void loop() {
 
     // 4) Apply Control
     // Limit voltage
-    float max_v = 12.0;
+    float max_v = 10.9;
     for (int i = 0; i < 2; i++) {
       if (u_new[i] > max_v)
         u_new[i] = max_v;
@@ -141,7 +141,7 @@ void loop() {
     u_applied[1] = u_new[1];
 
     // Send to motoron (Map -12..12V to -800..800 speed command roughly)
-    int16_t speed = (int16_t)((u_applied[0] / 12.0) * 800.0);
+    int16_t speed = (int16_t)((u_applied[0] / 10.9) * 800.0);
     mc.setSpeed(1, speed);
 
     // Live Serial Telemetry streaming back to the laptop
