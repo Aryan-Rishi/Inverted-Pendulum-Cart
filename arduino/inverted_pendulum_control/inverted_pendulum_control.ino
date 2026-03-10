@@ -5,9 +5,14 @@
 
 // Hardware Settings
 MotoronI2C mc;
-RotaryEncoder motorEnc(D2, D3);
-#define CURRENT_SENS_PIN A2
-#define CURRENT_SCALE 1.0 // TODO: Update with calibration from docs
+RotaryEncoder motor1Enc(D2, D3);
+RotaryEncoder motor2Enc(D4, D5);
+#define CURRENT_SENS_PIN_1 A2
+#define CURRENT_SENS_PIN_2 A3
+#define CURRENT_SCALE_1(val) ((casadi_real)(val - 2048) * 0.00172f) // TODO: Update with calibration from docs
+#define CURRENT_SCALE_2(val) ((casadi_real)(val - 2048) * 0.00159f) // TODO: Update with calibration from docs
+
+RotaryEncoder pendulumEnc(D6, D7);
 
 // Serial Tuning Settings
 bool tuning_mode = false;
@@ -20,7 +25,7 @@ unsigned long last_time = 0;
 double target_position = 0.0;
 
 // State and Control
-casadi_real z_meas[2] = {0.0, 0.0}; // [theta, x] ? Note: check order in CasADi
+casadi_real z_meas[4] = {0.0, 0.0, 0.0, 0.0}; // [theta, x] ? Note: check order in CasADi
                                     // generator. Generator uses [x, theta] !
 casadi_real u_applied[2] = {0.0, 0.0}; // [V1, V2]
 
@@ -84,8 +89,15 @@ void setup() {
   mc.setMaxDeceleration(1, 200);
 
   // Encoder Setup
-  motorEnc.begin();
-  motorEnc.setup([] { motorEnc.readEncoder_ISR(); });
+  motor1Enc.setEncoderType(EncoderType::HAS_PULLUP);
+  motor1Enc.setBoundaries(-2147483648, 2147483647);
+  motor1Enc.begin(false);
+  motor2Enc.setEncoderType(EncoderType::HAS_PULLUP);
+  motor2Enc.setBoundaries(-2147483648, 2147483647);
+  motor2Enc.begin(false);
+  pendulumEnc.setEncoderType(EncoderType::HAS_PULLUP);
+  pendulumEnc.setBoundaries(-2000, 2000);
+  pendulumEnc.begin(false);
 
   // Network initialisation removed due to ADC2 conflict  // Set default optimal
   // tuned LQR K Matrix
@@ -109,9 +121,10 @@ void loop() {
     // 1) Read Sensors
     // Assuming encoder gives angle or position. Need to map correctly to
     // mechanics. For now, mock conversion.
-    long enc_count = motorEnc.getCount();
-    z_meas[0] = (float)enc_count * 0.001; // Mock: x position
-    z_meas[1] = 0.0; // Mock: theta (would come from IMU or second encoder)
+    z_meas[0] = (float)motor1Enc.getEncoderValue() * 0.001; // Mock: x position
+    z_meas[1] = (double)pendulumEnc.getEncoderValue() / 1000 * 6.283185307; // Mock: theta (would come from IMU or second encoder)
+    z_meas[2] = CURRENT_SCALE_1(analogRead(CURRENT_SENS_PIN_1));
+    z_meas[3] = CURRENT_SCALE_2(analogRead(CURRENT_SENS_PIN_2));
 
     // 2) Kalman Filter
     kf.predict(u_applied); // Uses last u
