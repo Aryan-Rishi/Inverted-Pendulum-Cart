@@ -38,16 +38,13 @@ private:
   const double timestep;
 
   // Temporary buffers for CasADi functions
-  casadi_real *arg_predict[5];
+  const casadi_real *arg_predict[5];
   casadi_real *res_predict[2];
 
-  casadi_real *arg_update[4];
+  const casadi_real *arg_update[4];
   casadi_real *res_update[4];
   casadi_real innovation[4]; // size of z
   casadi_real K_kf[24]; // 6x4
 
-  casadi_real *arg_lqr[3];
-  casadi_real *res_lqr[1];
-};
-
-#endif // KALMAN_H
+  const casadi_real *arg_lqr[3];
+  casadi_real *re

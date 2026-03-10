@@ -5,14 +5,14 @@
 
 // Hardware Settings
 MotoronI2C mc;
-RotaryEncoder motor1Enc(D2, D3);
+RotaryEncoder motor1Enc(D3, D2);
 RotaryEncoder motor2Enc(D4, D5);
 #define CURRENT_SENS_PIN_1 A2
 #define CURRENT_SENS_PIN_2 A3
 #define CURRENT_SCALE_1(val) ((casadi_real)(val - 2048) * 0.00172f) // TODO: Update with calibration from docs
 #define CURRENT_SCALE_2(val) ((casadi_real)(val - 2048) * 0.00159f) // TODO: Update with calibration from docs
 
-RotaryEncoder pendulumEnc(D6, D7);
+RotaryEncoder pendulumEnc(D7, D6);
 
 // Serial Tuning Settings
 bool tuning_mode = false;
@@ -23,6 +23,7 @@ const double DT = 0.005; // 5ms loop (200Hz)
 KalmanFilter kf(DT);
 unsigned long last_time = 0;
 double target_position = 0.0;
+int print_counter = 0;
 
 // State and Control
 casadi_real z_meas[4] = {0.0, 0.0, 0.0, 0.0}; // [theta, x] ? Note: check order in CasADi
@@ -80,13 +81,16 @@ void parse_serial() {
 void setup() {
   Serial.begin(115200);
   Wire.begin();
+  Wire.setClock(400000); // Fast I2C (400kHz) to strictly prevent 5ms loop overrun
 
   // Motoron Setup
   mc.reinitialize();
   mc.disableCrc();
   mc.clearResetFlag();
-  mc.setMaxAcceleration(1, 200);
-  mc.setMaxDeceleration(1, 200);
+  mc.setMaxAcceleration(2, 200);
+  mc.setMaxDeceleration(2, 200);
+  mc.setMaxAcceleration(3, 200);
+  mc.setMaxDeceleration(3, 200);
 
   // Encoder Setup
   motor1Enc.setEncoderType(EncoderType::HAS_PULLUP);
@@ -96,7 +100,7 @@ void setup() {
   motor2Enc.setBoundaries(-2147483648, 2147483647);
   motor2Enc.begin(false);
   pendulumEnc.setEncoderType(EncoderType::HAS_PULLUP);
-  pendulumEnc.setBoundaries(-2000, 2000);
+  pendulumEnc.setBoundaries(-2147483648, 2147483647);
   pendulumEnc.begin(false);
 
   // Network initialisation removed due to ADC2 conflict  // Set default optimal
@@ -109,10 +113,11 @@ void setup() {
     kf.K_lqr[i] = tuned_k[i];
 
   Serial.println("Pendulum Controller Ready.");
+  while (!Serial.available());
 }
 
 void loop() {
-  parse_serial();
+  parse_serial(); // CRITICAL: NEVER comment this out. If the RX buffer fills up, FreeRTOS will freeze the chip!
 
   unsigned long now = micros();
   if (now - last_time >= (DT * 1000000.0)) {
@@ -121,7 +126,7 @@ void loop() {
     // 1) Read Sensors
     // Assuming encoder gives angle or position. Need to map correctly to
     // mechanics. For now, mock conversion.
-    z_meas[0] = (float)motor1Enc.getEncoderValue() * 0.001; // Mock: x position
+    z_meas[0] = (float)motor1Enc.getEncoderValue() * 5.3899874e-4; // Mock: x position
     z_meas[1] = (double)pendulumEnc.getEncoderValue() / 1000 * 6.283185307; // Mock: theta (would come from IMU or second encoder)
     z_meas[2] = CURRENT_SCALE_1(analogRead(CURRENT_SENS_PIN_1));
     z_meas[3] = CURRENT_SCALE_2(analogRead(CURRENT_SENS_PIN_2));
@@ -153,18 +158,29 @@ void loop() {
     u_applied[0] = u_new[0];
     u_applied[1] = u_new[1];
 
+    // Symmetrically distribute the LQR requested voltages across both wheels
+    // to match the physics model's expected total force while spinning both motors equally.
+    casadi_real v_opt = (u_applied[0] + u_applied[1]) / 2.0;
+
     // Send to motoron (Map -12..12V to -800..800 speed command roughly)
-    int16_t speed = (int16_t)((u_applied[0] / 10.9) * 800.0);
-    mc.setSpeed(1, speed);
+    int16_t speed2 = (int16_t)((v_opt / 10.9) * 800.0); // Channel 2 (Motor 2)
+    int16_t speed3 = (int16_t)(-(v_opt / 10.9) * 800.0); // Channel 3 (Motor 1, inverted)
+    mc.setSpeed(2, speed2);
+    mc.setSpeed(3, speed3); // Drive the two physical wheels on the cart
 
     // Live Serial Telemetry streaming back to the laptop
-    // This allows hardware_evaluator.py to score the pendulum's wobbles!
-    Serial.print("STATE ");
-    for (int i = 0; i < 6; i++) {
-      Serial.print(kf.x_est[i], 4);
-      Serial.print(" ");
+    // 115200 baud physically cannot print 7 floats at 200Hz without blocking the buffer.
+    // Sub-sample printing to 50Hz (every 4th loop). Control still responds at 200Hz!
+    print_counter++;
+    if (print_counter >= 4) {
+      Serial.print("STATE ");
+      for (int i = 0; i < 6; i++) {
+        Serial.print(kf.x_est[i], 4);
+        Serial.print(" ");
+      }
+      Serial.print("U ");
+      Serial.println(u_applied[0], 2);
+      print_counter = 0;
     }
-    Serial.print("U ");
-    Serial.println(u_applied[0], 2);
   }
 }

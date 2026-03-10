@@ -18,10 +18,30 @@ KalmanFilter::KalmanFilter(double timestep) : timestep(timestep) {
   R_noise[5] = 0.01;  // Theta variance
   R_noise[10] = 0.01; // I1 variance
   R_noise[15] = 0.01; // I2 variance
+
+  // Pre-allocate CasADi workspace buffers ONCE to prevent heap fragmentation
+  casadi_int sz_arg, sz_res, sz_iw, sz_w;
+  casadi_int max_sz_iw = 0, max_sz_w = 0;
+
+  ekf_predict_work(&sz_arg, &sz_res, &sz_iw, &sz_w);
+  if(sz_iw > max_sz_iw) max_sz_iw = sz_iw;
+  if(sz_w > max_sz_w) max_sz_w = sz_w;
+
+  ekf_update_work(&sz_arg, &sz_res, &sz_iw, &sz_w);
+  if(sz_iw > max_sz_iw) max_sz_iw = sz_iw;
+  if(sz_w > max_sz_w) max_sz_w = sz_w;
+
+  lqr_update_work(&sz_arg, &sz_res, &sz_iw, &sz_w);
+  if(sz_iw > max_sz_iw) max_sz_iw = sz_iw;
+  if(sz_w > max_sz_w) max_sz_w = sz_w;
+
+  iw_work = max_sz_iw > 0 ? new casadi_int[max_sz_iw] : nullptr;
+  w_work = max_sz_w > 0 ? new casadi_real[max_sz_w] : nullptr;
 }
 
 KalmanFilter::~KalmanFilter() {
-  // Nothing allocated dynamically
+  if (iw_work) delete[] iw_work;
+  if (w_work) delete[] w_work;
 }
 
 void KalmanFilter::predict(const casadi_real u[2]) {
@@ -47,24 +67,7 @@ void KalmanFilter::predict(const casadi_real u[2]) {
   res_predict[0] = x_est; // Write prediction directly to state
   res_predict[1] = P_est; // Write P prediction directly
 
-  // Requires iw and w arguments, but they are sizes 0 for our function usually.
-  // Check sizes just in case:
-  // ekf_predict_work(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw,
-  // casadi_int *sz_w) We assume 0 for iw and w as they are simple functions
-  // normally.
-  casadi_int sz_arg, sz_res, sz_iw, sz_w;
-  ekf_predict_work(&sz_arg, &sz_res, &sz_iw, &sz_w);
-
-  // Allocate work memory if > 0
-  casadi_int *iw = sz_iw > 0 ? new casadi_int[sz_iw] : nullptr;
-  casadi_real *w = sz_w > 0 ? new casadi_real[sz_w] : nullptr;
-
-  ekf_predict(arg_predict, res_predict, iw, w, 0);
-
-  if (iw)
-    delete[] iw;
-  if (w)
-    delete[] w;
+  ekf_predict(arg_predict, res_predict, iw_work, w_work, 0);
 }
 
 void KalmanFilter::update(const casadi_real z[4]) {
@@ -86,40 +89,26 @@ void KalmanFilter::update(const casadi_real z[4]) {
   res_update[2] = innovation;
   res_update[3] = K_kf;
 
-  casadi_int sz_arg, sz_res, sz_iw, sz_w;
-  ekf_update_work(&sz_arg, &sz_res, &sz_iw, &sz_w);
-
-  casadi_int *iw = sz_iw > 0 ? new casadi_int[sz_iw] : nullptr;
-  casadi_real *w = sz_w > 0 ? new casadi_real[sz_w] : nullptr;
-
-  ekf_update(arg_update, res_update, iw, w, 0);
-
-  if (iw)
-    delete[] iw;
-  if (w)
-    delete[] w;
+  ekf_update(arg_update, res_update, iw_work, w_work, 0);
 }
 
 void KalmanFilter::calculate_lqr(casadi_real target_pos, casadi_real u_out[2]) {
   // lqr_update args: [x, K, target] -> [u]
   casadi_real target_array[1] = {target_pos};
 
+  // Convert row-major K_lqr from Python/Numpy to column-major for CasADi (2x6 matrix)
+  casadi_real K_col_major[12];
+  for (int row = 0; row < 2; row++) {
+    for (int col = 0; col < 6; col++) {
+      K_col_major[col * 2 + row] = K_lqr[row * 6 + col];
+    }
+  }
+
   arg_lqr[0] = x_est;
-  arg_lqr[1] = K_lqr;
+  arg_lqr[1] = K_col_major;
   arg_lqr[2] = target_array;
 
   res_lqr[0] = u_out;
 
-  casadi_int sz_arg, sz_res, sz_iw, sz_w;
-  lqr_update_work(&sz_arg, &sz_res, &sz_iw, &sz_w);
-
-  casadi_int *iw = sz_iw > 0 ? new casadi_int[sz_iw] : nullptr;
-  casadi_real *w = sz_w > 0 ? new casadi_real[sz_w] : nullptr;
-
-  lqr_update(arg_lqr, res_lqr, iw, w, 0);
-
-  if (iw)
-    delete[] iw;
-  if (w)
-    delete[] w;
+  lqr_update(arg_lqr, res_lqr, iw_work, w_work, 0);
 }
