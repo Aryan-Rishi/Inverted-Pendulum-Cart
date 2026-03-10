@@ -47,4 +47,11 @@ private:
   casadi_real K_kf[24]; // 6x4
 
   const casadi_real *arg_lqr[3];
-  casadi_real *re
+  casadi_real *res_lqr[1];
+  
+  // Workspace buffers to eliminate heap fragmentation
+  casadi_int *iw_work;
+  casadi_real *w_work;
+};
+
+#endif // KALMAN_H

@@ -132,4 +132,7 @@ def generate_pendulum_cpp():
     os.chdir(old_cwd)
 
     print(f"Generated C++ code in {output_dir}/pendulum_ekf_lqr.cpp")
-    print(f"Generated header in {output_dir}/pendulum_ekf_lqr
+    print(f"Generated header in {output_dir}/pendulum_ekf_lqr.h")
+
+if __name__ == '__main__':
+    generate_pendulum_cpp()
