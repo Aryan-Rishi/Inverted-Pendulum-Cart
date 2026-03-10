@@ -16,12 +16,13 @@
 
 // Hardware setup
 MotoronI2C mc;
-RotaryEncoder motorEnc(D2, D3);
-#define CURRENT_SENS_PIN A3
-#define MOTOR_ID 2
+RotaryEncoder motorEnc(D2, D3); // D4, D5 | D2, D3
+#define CURRENT_SENS_PIN A3 // A3
+#define MOTOR_ID 2 // 2
 
 // Calibration constants - ADJUST THESE FOR YOUR SETUP
-#define CURRENT_SCALE(val) ((casadi_real)(val - 2048) * 0.00172f)
+// #define CURRENT_SCALE(val) ((casadi_real)(val - 2048) * 0.00172f)
+#define CURRENT_SCALE(val) ((casadi_real)(val - 2048) * 0.00159f)
 const casadi_real ENCODER_CPR = 48 * 34 / 4;        // Counts per revolution
 const casadi_real VOLTAGE_TO_SPEED = 800.0 / 12.0;  // Motor speed units per volt
 
@@ -98,9 +99,11 @@ void setup() {
   mc.setMaxAcceleration(MOTOR_ID, 0);  // No acceleration limits
   mc.setMaxDeceleration(MOTOR_ID, 0);
 
+  mc.setBraking(MOTOR_ID, 0);
+
   // Initialize encoder
   motorEnc.setEncoderType(EncoderType::HAS_PULLUP);
-  // motorEnc.setBoundaries(0, (long)ENCODER_CPR - 1, true);
+  motorEnc.setBoundaries(0, 2147483647, false);
   motorEnc.begin(false);
 
   // Initialize EKF with rough parameter guesses
@@ -108,20 +111,20 @@ void setup() {
     0.0,     // theta
     0.0,     // omega
     0.0,     // i
-    0.1001,  // MEASURE THIS ----------------------------------------
+    5.7,   // Manually measured
     94720.35e-6,
-    0.01,
-    0.01
+    4,
+    4
   };
 
   casadi_real P0_diag[7] = {
     0.01,  // theta uncertainty
     0.1,   // omega uncertainty
     0.1,   // i uncertainty
-    0,     // R uncertainty
+    0,  // R uncertainty
     1e-5,  // L uncertainty
-    0.01,  // Ke uncertainty
-    0.01   // Kt uncertainty
+    0.1,  // Ke uncertainty
+    0.1   // Kt uncertainty
   };
 
   ekf.initialize(x0, P0_diag);
@@ -154,8 +157,8 @@ void loop() {
       mc.setSpeed(MOTOR_ID, speed_cmd);
 
     // Read sensors
-    uint32_t encoder_raw = motorEnc.getEncoderValue();
-    uint32_t current_adc = analogRead(CURRENT_SENS_PIN);
+    long encoder_raw = motorEnc.getEncoderValue();
+    uint16_t current_adc = analogRead(CURRENT_SENS_PIN);
 
     // Convert to physical units
     casadi_real theta = (encoder_raw / ENCODER_CPR) * 2 * PI;  // Radians
@@ -196,7 +199,8 @@ void loop() {
       Serial.print(F(","));
       Serial.print(Ke, 4);
       Serial.print(F(","));
-      Serial.println(Kt, 4);
+      Serial.print(Kt, 4);
+      Serial.println(F(","));
     }
 
     // Update for next iteration
