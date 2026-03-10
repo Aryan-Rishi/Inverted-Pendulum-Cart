@@ -31,7 +31,7 @@ def generate_pendulum_cpp():
     )
 
     n_states = 6  # [x, x_dot, theta, theta_dot, i1, i2]
-    n_meas = 2    # [x, theta] (from encoders)
+    n_meas = 4    # [x, theta, i1, i2] (from encoders and current sensors)
     n_inputs = 2  # [V1, V2] (No disturbance T_load for control law)
 
     # Symbolic variables
@@ -57,10 +57,9 @@ def generate_pendulum_cpp():
     # State transition Jacobian (F)
     F = ca.jacobian(x_next, x)
 
-    # Measurement model: We measure x (pos) and theta (angle)
-    # Encoders give direct state readings.
-    h = ca.vertcat(x[0], x[2])
-    H = ca.jacobian(h, x) # Basically [1 0 0...; 0 0 1 0...]
+    # Measurement model: We measure x (pos), theta (angle), and i1, i2 (currents)
+    h = ca.vertcat(x[0], x[2], x[4], x[5])
+    H = ca.jacobian(h, x)
 
     # ========================================================================
     # EKF PREDICTION
@@ -80,10 +79,10 @@ def generate_pendulum_cpp():
     x_pred_sym = ca.SX.sym('x_pred', n_states)
     P_pred_sym = ca.SX.sym('P_pred', n_states, n_states)
 
-    h_pred = ca.vertcat(x_pred_sym[0], x_pred_sym[2])
+    h_pred = ca.vertcat(x_pred_sym[0], x_pred_sym[2], x_pred_sym[4], x_pred_sym[5])
     innovation = z - h_pred
 
-    H_pred = ca.jacobian(ca.vertcat(x_pred_sym[0], x_pred_sym[2]), x_pred_sym)
+    H_pred = ca.jacobian(ca.vertcat(x_pred_sym[0], x_pred_sym[2], x_pred_sym[4], x_pred_sym[5]), x_pred_sym)
     S = H_pred @ P_pred_sym @ H_pred.T + R_noise
     K_kf = P_pred_sym @ H_pred.T @ ca.inv(S)
 
@@ -133,7 +132,4 @@ def generate_pendulum_cpp():
     os.chdir(old_cwd)
 
     print(f"Generated C++ code in {output_dir}/pendulum_ekf_lqr.cpp")
-    print(f"Generated header in {output_dir}/pendulum_ekf_lqr.h")
-
-if __name__ == '__main__':
-    generate_pendulum_cpp()
+    print(f"Generated header in {output_dir}/pendulum_ekf_lqr

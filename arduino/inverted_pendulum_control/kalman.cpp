@@ -14,8 +14,10 @@ KalmanFilter::KalmanFilter(double timestep) : timestep(timestep) {
     P_est[i * 6 + i] = 1.0;
     Q[i * 6 + i] = 0.01;
   }
-  R_noise[0] = 0.01; // Theta
-  R_noise[3] = 0.01; // X
+  R_noise[0] = 0.01;  // X variance
+  R_noise[5] = 0.01;  // Theta variance
+  R_noise[10] = 0.01; // I1 variance
+  R_noise[15] = 0.01; // I2 variance
 }
 
 KalmanFilter::~KalmanFilter() {
@@ -65,7 +67,7 @@ void KalmanFilter::predict(const casadi_real u[2]) {
     delete[] w;
 }
 
-void KalmanFilter::update(const casadi_real z[2]) {
+void KalmanFilter::update(const casadi_real z[4]) {
   // ekf_update arguments: [x_pred, P_pred, z, R]
   // outputs: [x_est, P_est, innovation, K]
 

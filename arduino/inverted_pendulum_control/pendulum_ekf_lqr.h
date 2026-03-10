@@ -13,7 +13,7 @@
 #define casadi_int long long int
 #endif
 
-extern "C" int ekf_predict(casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem);
+extern "C" int ekf_predict(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem);
 extern "C" int ekf_predict_alloc_mem(void);
 extern "C" int ekf_predict_init_mem(int mem);
 extern "C" void ekf_predict_free_mem(int mem);
@@ -34,7 +34,7 @@ extern "C" int ekf_predict_work_bytes(casadi_int *sz_arg, casadi_int* sz_res, ca
 #define ekf_predict_SZ_RES 2
 #define ekf_predict_SZ_IW 0
 #define ekf_predict_SZ_W 0
-extern "C" int ekf_update(casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem);
+extern "C" int ekf_update(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem);
 extern "C" int ekf_update_alloc_mem(void);
 extern "C" int ekf_update_init_mem(int mem);
 extern "C" void ekf_update_free_mem(int mem);
@@ -55,7 +55,7 @@ extern "C" int ekf_update_work_bytes(casadi_int *sz_arg, casadi_int* sz_res, cas
 #define ekf_update_SZ_RES 4
 #define ekf_update_SZ_IW 0
 #define ekf_update_SZ_W 0
-extern "C" int lqr_update(casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem);
+extern "C" int lqr_update(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem);
 extern "C" int lqr_update_alloc_mem(void);
 extern "C" int lqr_update_init_mem(int mem);
 extern "C" void lqr_update_free_mem(int mem);
