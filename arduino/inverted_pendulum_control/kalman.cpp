@@ -14,10 +14,19 @@ KalmanFilter::KalmanFilter(double timestep) : timestep(timestep) {
     P_est[i * 6 + i] = 1.0;
     Q[i * 6 + i] = 0.01;
   }
-  R_noise[0] = 0.01;  // X variance
-  R_noise[5] = 0.01;  // Theta variance
-  R_noise[10] = 0.01; // I1 variance
-  R_noise[15] = 0.01; // I2 variance
+
+  // TUNED PROCESS NOISE (Q): Velocity channels are unmeasured. The physical 
+  // Euler integration is an approximation. We heavily inflate process noise 
+  // to force the Kalman filter to derive velocities from the precise encoders 
+  // instead of blindly trusting its gravity model simulation.
+  Q[1 * 6 + 1] = 10.0;   // x_dot noise
+  Q[3 * 6 + 3] = 100.0;  // theta_dot noise
+
+  // TUNED MEASUREMENT NOISE (R): rotary encoders are exceptionally precise.
+  R_noise[0] = 0.001;  // X variance
+  R_noise[5] = 0.0001; // Theta variance
+  R_noise[10] = 0.01;  // I1 variance
+  R_noise[15] = 0.01;  // I2 variance
 
   // Pre-allocate CasADi workspace buffers ONCE to prevent heap fragmentation
   casadi_int sz_arg, sz_res, sz_iw, sz_w;
@@ -97,6 +106,8 @@ void KalmanFilter::calculate_lqr(casadi_real target_pos, casadi_real u_out[2]) {
   casadi_real target_array[1] = {target_pos};
 
   // Convert row-major K_lqr from Python/Numpy to column-major for CasADi (2x6 matrix)
+  // CRITICAL: CasADi C++ natively reads arg[1][0], arg[1][2], arg[1][4]... to calculate u1.
+  // If passed directly as row-major, the spatial matrix gets scrambled against the state vector!
   casadi_real K_col_major[12];
   for (int row = 0; row < 2; row++) {
     for (int col = 0; col < 6; col++) {

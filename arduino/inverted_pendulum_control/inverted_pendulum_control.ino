@@ -87,10 +87,10 @@ void setup() {
   mc.reinitialize();
   mc.disableCrc();
   mc.clearResetFlag();
-  mc.setMaxAcceleration(2, 200);
-  mc.setMaxDeceleration(2, 200);
-  mc.setMaxAcceleration(3, 200);
-  mc.setMaxDeceleration(3, 200);
+  mc.setMaxAcceleration(2, 0);
+  mc.setMaxDeceleration(2, 0);
+  mc.setMaxAcceleration(3, 0);
+  mc.setMaxDeceleration(3, 0);
 
   // Encoder Setup
   motor1Enc.setEncoderType(EncoderType::HAS_PULLUP);
@@ -124,10 +124,10 @@ void loop() {
     last_time = now;
 
     // 1) Read Sensors
-    // Assuming encoder gives angle or position. Need to map correctly to
-    // mechanics. For now, mock conversion.
-    z_meas[0] = (float)motor1Enc.getEncoderValue() * 5.3899874e-4; // Mock: x position
-    z_meas[1] = (double)pendulumEnc.getEncoderValue() / 1000 * 6.283185307; // Mock: theta (would come from IMU or second encoder)
+    z_meas[0] = (double)motor1Enc.getEncoderValue() * 5.3899874e-4; // Mock: x position
+    
+    z_meas[1] = (double)pendulumEnc.getEncoderValue() / 1000.0 * 6.283185307; // Mock: theta (would come from IMU or second encoder)
+    
     z_meas[2] = CURRENT_SCALE_1(analogRead(CURRENT_SENS_PIN_1));
     z_meas[3] = CURRENT_SCALE_2(analogRead(CURRENT_SENS_PIN_2));
 
@@ -155,22 +155,25 @@ void loop() {
         u_new[i] = -max_v;
     }
 
-    u_applied[0] = u_new[0];
-    u_applied[1] = u_new[1];
-
     // Symmetrically distribute the LQR requested voltages across both wheels
-    // to match the physics model's expected total force while spinning both motors equally.
+    // Because tuned_k generates 0V for u_applied[0] and Vmax for u_applied[1],
+    // failing to average them literally leaves Motor 2 disconnected.
     casadi_real v_opt = (u_applied[0] + u_applied[1]) / 2.0;
 
+    // HARDWARE POLARITY TOGGLE:
+    // If the cart constantly runs away from the falling pendulum (positive feedback / always drifting one direction), 
+    // change this multiplier from 1.0 to -1.0. 
+    // If wheels still spin opposite to each other, add a minus sign to ONLY ONE of the speeds below.
+    float motor_direction_multiplier = 1.0; 
+
     // Send to motoron (Map -12..12V to -800..800 speed command roughly)
-    int16_t speed2 = (int16_t)((v_opt / 10.9) * 800.0); // Channel 2 (Motor 2)
-    int16_t speed3 = (int16_t)(-(v_opt / 10.9) * 800.0); // Channel 3 (Motor 1, inverted)
+    int16_t speed2 = (int16_t)((v_opt / 10.9) * 800.0 * motor_direction_multiplier);
+    int16_t speed3 = (int16_t)((v_opt / 10.9) * 800.0 * motor_direction_multiplier);
+    
     mc.setSpeed(2, speed2);
     mc.setSpeed(3, speed3); // Drive the two physical wheels on the cart
 
     // Live Serial Telemetry streaming back to the laptop
-    // 115200 baud physically cannot print 7 floats at 200Hz without blocking the buffer.
-    // Sub-sample printing to 50Hz (every 4th loop). Control still responds at 200Hz!
     print_counter++;
     if (print_counter >= 4) {
       Serial.print("STATE ");
