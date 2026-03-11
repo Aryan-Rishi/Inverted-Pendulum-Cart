@@ -151,15 +151,21 @@ if __name__ == "__main__":
     raise Exception("Invalid controller specified")
 
   system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, 
-                              position_sensor = MockSensor(noise=True, magnitude=0.02),
-                              angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000, bias_resolution = True),
+                              position_sensor = MockSensor(noise=False, magnitude=0.02, resolution = 2.0*np.pi/(48*34*4), bias_resolution = True),
+                              angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2.0*np.pi/(1000*4), bias_resolution = True),
                               motor_current_limit=config.current_limit,
-                              motor_k_emf=[0.4, 0.4],
-                              motor_k_torque=[0.35, 0.4],
-                              motor_inductance=[0.01, 0.01],
-                              motor_resistance=[4, 4]) # 1000CPR sensor
+                              # motor_k_emf=[0.4, 0.4],
+                              # motor_k_torque=[0.35, 0.4],
+                              # motor_inductance=[0.01, 0.01],
+                              # motor_resistance=[4, 4],
+
+                              motor_k_emf=[0.497, 0.497],
+                              motor_k_torque=[0.258, 0.258],
+                              motor_inductance=[5e-3, 5e-3],
+                              motor_resistance=[6.5, 6.5]
+                              )
   system.init([0,0,mission.starting_angle / 180 * np.pi,0] + [0]*system.motor_count)
-  system.calculate_jacobian(config.sim_timestep, generate_c=True)
+  system.calculate_jacobian(config.sim_timestep, generate_c=False)
 
   Q = np.array([[9.48764727e-00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00] + [0.00000000e+00] * system.motor_count,
                 [0.00000000e+00, 3.67835076e-04, 0.00000000e+00, 0.00000000e+00] + [0.00000000e+00] * system.motor_count,
