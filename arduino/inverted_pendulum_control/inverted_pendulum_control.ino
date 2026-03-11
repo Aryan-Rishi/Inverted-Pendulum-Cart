@@ -9,8 +9,8 @@ RotaryEncoder motor1Enc(D3, D2);
 RotaryEncoder motor2Enc(D4, D5);
 #define CURRENT_SENS_PIN_1 A2
 #define CURRENT_SENS_PIN_2 A3
-#define CURRENT_SCALE_1(val) ((casadi_real)(val - 2048) * 0.00172f) // TODO: Update with calibration from docs
-#define CURRENT_SCALE_2(val) ((casadi_real)(val - 2048) * 0.00159f) // TODO: Update with calibration from docs
+#define CURRENT_SCALE_1(val) (((casadi_real)val - 2046.20) * -0.001530378) // TODO: Update with calibration from docs
+#define CURRENT_SCALE_2(val) (((casadi_real)val - 2047.46) * 0.001817274) // TODO: Update with calibration from docs
 
 RotaryEncoder pendulumEnc(D7, D6);
 
@@ -87,6 +87,7 @@ void setup() {
   mc.reinitialize();
   mc.disableCrc();
   mc.clearResetFlag();
+  mc.clearMotorFaultUnconditional();
   mc.setMaxAcceleration(2, 0);
   mc.setMaxDeceleration(2, 0);
   mc.setMaxAcceleration(3, 0);
@@ -155,6 +156,8 @@ void loop() {
         u_new[i] = -max_v;
     }
 
+    u_applied[0] = u_new[0]; u_applied[1] = u_new[1];
+
     // Symmetrically distribute the LQR requested voltages across both wheels
     // Because tuned_k generates 0V for u_applied[0] and Vmax for u_applied[1],
     // failing to average them literally leaves Motor 2 disconnected.
@@ -164,14 +167,20 @@ void loop() {
     // If the cart constantly runs away from the falling pendulum (positive feedback / always drifting one direction), 
     // change this multiplier from 1.0 to -1.0. 
     // If wheels still spin opposite to each other, add a minus sign to ONLY ONE of the speeds below.
-    float motor_direction_multiplier = 1.0; 
+    float motor_direction_multiplier = -1.0; 
 
     // Send to motoron (Map -12..12V to -800..800 speed command roughly)
-    int16_t speed2 = (int16_t)((v_opt / 10.9) * 800.0 * motor_direction_multiplier);
-    int16_t speed3 = (int16_t)((v_opt / 10.9) * 800.0 * motor_direction_multiplier);
+    int16_t speed2 = (int16_t)((v_opt / max_v) * 800.0 * motor_direction_multiplier);
+    int16_t speed3 = (int16_t)((v_opt / max_v) * 800.0 * motor_direction_multiplier);
     
-    mc.setSpeed(2, speed2);
-    mc.setSpeed(3, speed3); // Drive the two physical wheels on the cart
+
+    if (kf.x_est[4] < -3.5 || kf.x_est[5] < -3.5) {
+      mc.coastNow(); // Safety - current sensors are erroneous (implies no 10.9V pouwer)
+    }
+    else {
+      mc.setSpeed(2, speed2);
+      mc.setSpeed(3, speed3); // Drive the two physical wheels on the cart
+    }
 
     // Live Serial Telemetry streaming back to the laptop
     print_counter++;
