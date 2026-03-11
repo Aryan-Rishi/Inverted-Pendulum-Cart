@@ -19,7 +19,7 @@ bool tuning_mode = false;
 String serialBuffer = "";
 
 // Control Settings
-const double DT = 0.005; // 5ms loop (200Hz)
+const double DT = 0.001; // 5ms loop (200Hz)
 KalmanFilter kf(DT);
 unsigned long last_time = 0;
 double target_position = 0.0;
@@ -167,7 +167,7 @@ void loop() {
     // If the cart constantly runs away from the falling pendulum (positive feedback / always drifting one direction), 
     // change this multiplier from 1.0 to -1.0. 
     // If wheels still spin opposite to each other, add a minus sign to ONLY ONE of the speeds below.
-    float motor_direction_multiplier = -1.0; 
+    float motor_direction_multiplier = -2; 
 
     // Send to motoron (Map -12..12V to -800..800 speed command roughly)
     int16_t speed2 = (int16_t)((v_opt / max_v) * 800.0 * motor_direction_multiplier);
