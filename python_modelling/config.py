@@ -5,6 +5,7 @@ real_time : bool = True
 
 voltage_limit : float = 10.9 # Volts
 current_limit : float = 1.7  # Amps
+motor_deadband_voltage : float = 0.5  # Volts - minimum voltage to overcome static friction
 
 input_disturbance_torque = 3 # Nm - applied to pendulum
 input_disturbance_force = 10 # N  - applied to cart
@@ -24,8 +25,8 @@ missions : dict[str, Mission] = {
   'C': Mission(0, target_position=2, disturbances=None)
 }
 
-CONTROLLER_TYPE = Literal['LQR','PID','MPC','pole_placement']
-default_controller : CONTROLLER_TYPE = 'LQR'
+CONTROLLER_TYPE = Literal['LQR','LQI','PID','MPC','pole_placement']
+default_controller : CONTROLLER_TYPE = 'LQI'
 
 # Don't change these unless you really need to
 # for some reason
