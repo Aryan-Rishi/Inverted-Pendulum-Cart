@@ -177,7 +177,7 @@ class CartPendulumSystem:
     self.state = np.array(state, dtype=float) if state and len(state) == 4 + self.motor_count else np.zeros((4 + self.motor_count,))
     self._t = 0
 
-  def step(self, dt : float, V : float = 0, T : float = 0):
+  def step(self, dt : float, V : float | np.ndarray = 0, T : float = 0):
     self.state = odeint(self.dxdt,self.state, [self._t, self._t+dt], tfirst=True, args=(V,T,))[-1]
     self._t += dt
 

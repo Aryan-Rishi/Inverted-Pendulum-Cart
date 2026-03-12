@@ -14,9 +14,17 @@ RotaryEncoder motor2Enc(D4, D5);
 
 RotaryEncoder pendulumEnc(D7, D6);
 
+#define BUTTON_PIN D8
+
 // Serial Tuning Settings
 bool tuning_mode = false;
 String serialBuffer = "";
+
+// Run state
+bool running = false;
+bool last_button_state = HIGH;
+unsigned long last_debounce_time = 0;
+const unsigned long DEBOUNCE_MS = 50;
 
 // Controller Selection: comment out to use plain LQR
 #define USE_LQI
@@ -42,6 +50,30 @@ casadi_real u_applied[2] = {0.0, 0.0}; // [V1, V2]
 
 const float max_v = 12;
 const float deadband_voltage = 0.25; // Minimum voltage which activates the motors
+
+void stop_running() {
+  running = false;
+  mc.coastNow();
+  u_applied[0] = 0.0; u_applied[1] = 0.0;
+#ifdef USE_LQI
+  integral_states[0] = 0.0; integral_states[1] = 0.0;
+#endif
+  Serial.println("Stopped.");
+}
+
+void check_button() {
+  bool reading = digitalRead(BUTTON_PIN);
+  if (reading != last_button_state) {
+    last_debounce_time = millis();
+  }
+  if ((millis() - last_debounce_time) >= DEBOUNCE_MS) {
+    // Trigger on falling edge (button pressed, active low)
+    if (reading == LOW && last_button_state == HIGH) {
+        stop_running();
+    }
+  }
+  last_button_state = reading;
+}
 
 void parse_serial() {
   while (Serial.available() > 0) {
@@ -117,8 +149,6 @@ void setup() {
   pendulumEnc.setBoundaries(-2147483648, 2147483647);
   pendulumEnc.begin(false);
 
-  // Network initialisation removed due to ADC2 conflict
-
 #ifdef USE_LQI
   // LQI K matrix (2x8): augmented state [x, x_dot, theta, theta_dot, i1, i2, ∫x, ∫theta]
   float tuned_k[16] = {-2.61966701e+00, -1.59778473e+01, -6.33525917e+01, -1.59225589e+01,
@@ -137,12 +167,18 @@ void setup() {
     kf.K_lqr[i] = tuned_k[i];
 #endif
 
-  Serial.println("Pendulum Controller Ready.");
-  while (!Serial.available());
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+
+  Serial.println("Pendulum Controller Ready. Press button or send any serial to start.");
+  while (!Serial.available() && digitalRead(BUTTON_PIN) == HIGH);
+  running = true;
 }
 
 void loop() {
   parse_serial(); // CRITICAL: NEVER comment this out. If the RX buffer fills up, FreeRTOS will freeze the chip!
+  check_button();
+
+  if (!running) return;
 
   unsigned long now = micros();
   if (now - last_time >= (DT * 1000000.0)) {
