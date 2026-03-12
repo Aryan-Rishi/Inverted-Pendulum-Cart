@@ -23,10 +23,8 @@ KalmanFilter::KalmanFilter(double timestep) : timestep(timestep) {
   Q[3 * 6 + 3] = 100.0;  // theta_dot noise
 
   // TUNED MEASUREMENT NOISE (R): rotary encoders are exceptionally precise.
-  R_noise[0] = 0.001;  // X variance
-  R_noise[5] = 0.0001; // Theta variance
-  R_noise[10] = 10000000;  // I1 variance (increased)
-  R_noise[15] = 10000000;  // I2 variance
+  R_noise[0] = 0.001;  // X variance     (R[0][0])
+  R_noise[3] = 0.0001; // Theta variance (R[1][1])
 
   // Pre-allocate CasADi workspace buffers ONCE to prevent heap fragmentation
   casadi_int sz_arg, sz_res, sz_iw, sz_w;
@@ -79,7 +77,7 @@ void KalmanFilter::predict(const casadi_real u[2]) {
   ekf_predict(arg_predict, res_predict, iw_work, w_work, 0);
 }
 
-void KalmanFilter::update(const casadi_real z[4]) {
+void KalmanFilter::update(const casadi_real z[2]) {
   // ekf_update arguments: [x_pred, P_pred, z, R]
   // outputs: [x_est, P_est, innovation, K]
 

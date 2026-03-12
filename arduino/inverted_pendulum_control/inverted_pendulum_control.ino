@@ -7,10 +7,10 @@
 MotoronI2C mc;
 RotaryEncoder motor1Enc(D3, D2);
 RotaryEncoder motor2Enc(D4, D5);
-#define CURRENT_SENS_PIN_1 A2
-#define CURRENT_SENS_PIN_2 A3
-#define CURRENT_SCALE_1(val) (((casadi_real)val - 2046.20) * -0.001530378) // TODO: Update with calibration from docs
-#define CURRENT_SCALE_2(val) (((casadi_real)val - 2047.46) * 0.001817274) // TODO: Update with calibration from docs
+// #define CURRENT_SENS_PIN_1 A2
+// #define CURRENT_SENS_PIN_2 A3
+// #define CURRENT_SCALE_1(val) (((casadi_real)val - 2046.20) * -0.001530378) // TODO: Update with calibration from docs
+// #define CURRENT_SCALE_2(val) (((casadi_real)val - 2047.46) * 0.001817274) // TODO: Update with calibration from docs
 
 RotaryEncoder pendulumEnc(D7, D6);
 
@@ -19,14 +19,14 @@ bool tuning_mode = false;
 String serialBuffer = "";
 
 // Control Settings
-const double DT = 0.001; // 5ms loop (200Hz)
+const double DT = 0.002; // 2ms loop (500Hz)
 KalmanFilter kf(DT);
 unsigned long last_time = 0;
 double target_position = 0.0;
 int print_counter = 0;
 
 // State and Control
-casadi_real z_meas[4] = {0.0, 0.0, 0.0, 0.0}; // [theta, x] ? Note: check order in CasADi
+casadi_real z_meas[2] = {0.0, 0.0}; // [theta, x] ? Note: check order in CasADi
                                     // generator. Generator uses [x, theta] !
 casadi_real u_applied[2] = {0.0, 0.0}; // [V1, V2]
 
@@ -81,7 +81,7 @@ void parse_serial() {
 void setup() {
   Serial.begin(115200);
   Wire.begin();
-  Wire.setClock(400000); // Fast I2C (400kHz) to strictly prevent 5ms loop overrun
+  Wire.setClock(400000); // Fast I2C (400kHz) to strictly prevent loop overrun
 
   // Motoron Setup
   mc.reinitialize();
@@ -106,10 +106,10 @@ void setup() {
 
   // Network initialisation removed due to ADC2 conflict  // Set default optimal
   // tuned LQR K Matrix
-  float tuned_k[12] = {-4.88835152e-05, -6.19864177e-03, -2.12743013e-02,
-                       -5.35500955e-03, 1.81066721e-05,  2.05487022e-05,
-                       -1.69799076e-01, -2.15311651e+01, -7.38971746e+01,
-                       -1.86008495e+01, 6.24605649e-02,  7.17572556e-02};
+  float tuned_k[12] = {-7.07106781e-01, -1.47239077e+01, -5.92821099e+01,
+                       -1.48942602e+01,  9.47867167e-02,  1.83134977e-02,
+                       -7.07106781e-01, -1.47239077e+01, -5.92821099e+01,
+                       -1.48942602e+01,  1.83134977e-02,  9.47867167e-02};
   for (int i = 0; i < 12; i++)
     kf.K_lqr[i] = tuned_k[i];
 
@@ -125,12 +125,8 @@ void loop() {
     last_time = now;
 
     // 1) Read Sensors
-    z_meas[0] = (double)motor1Enc.getEncoderValue() * 5.3899874e-4; // Mock: x position
-    
-    z_meas[1] = (double)pendulumEnc.getEncoderValue() / 1000.0 * 6.283185307; // Mock: theta (would come from IMU or second encoder)
-    
-    z_meas[2] = CURRENT_SCALE_1(analogRead(CURRENT_SENS_PIN_1));
-    z_meas[3] = CURRENT_SCALE_2(analogRead(CURRENT_SENS_PIN_2));
+    z_meas[0] = (double)motor1Enc.getEncoderValue() * 5.3899874e-4; // X position (only front encoder)
+    z_meas[1] = (double)pendulumEnc.getEncoderValue() / 1000.0 * 6.283185307; // Theta
 
     // 2) Kalman Filter
     kf.predict(u_applied); // Uses last u
