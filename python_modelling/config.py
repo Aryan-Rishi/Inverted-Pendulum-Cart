@@ -1,11 +1,11 @@
 from typing import Literal
 
 sim_time = 20
-real_time : bool = True
+real_time : bool = False
 
-voltage_limit : float = 10.9 # Volts
+voltage_limit : float = 12 # Volts
 current_limit : float = 1.7  # Amps
-motor_deadband_voltage : float = 0.5  # Volts - minimum voltage to overcome static friction
+motor_deadband_voltage : float = 0.25  # Volts - minimum voltage to overcome static friction
 
 input_disturbance_torque = 3 # Nm - applied to pendulum
 input_disturbance_force = 10 # N  - applied to cart
@@ -27,6 +27,9 @@ missions : dict[str, Mission] = {
 
 CONTROLLER_TYPE = Literal['LQR','LQI','PID','MPC','pole_placement']
 default_controller : CONTROLLER_TYPE = 'LQI'
+
+# LQI integration gate: when True, integrals only accumulate when |u| < motor_deadband_voltage
+lqi_integrate_below_deadband_only : bool = True
 
 # Don't change these unless you really need to
 # for some reason

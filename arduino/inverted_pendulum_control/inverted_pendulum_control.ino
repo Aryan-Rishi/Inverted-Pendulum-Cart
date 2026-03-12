@@ -40,6 +40,9 @@ casadi_real z_meas[2] = {0.0, 0.0}; // [theta, x] ? Note: check order in CasADi
                                     // generator. Generator uses [x, theta] !
 casadi_real u_applied[2] = {0.0, 0.0}; // [V1, V2]
 
+const float max_v = 12;
+const float deadband_voltage = 0.25; // Minimum voltage which activates the motors
+
 void parse_serial() {
   while (Serial.available() > 0) {
     char c = Serial.read();
@@ -118,18 +121,18 @@ void setup() {
 
 #ifdef USE_LQI
   // LQI K matrix (2x8): augmented state [x, x_dot, theta, theta_dot, i1, i2, ∫x, ∫theta]
-  float tuned_k[16] = {-2.40452217e+00, -1.58301458e+01, -6.28712763e+01, -1.58009863e+01,
-                        9.53135933e-02,  1.88403744e-02, -2.73861279e-01, -5.20970871e-04,
-                       -2.40452217e+00, -1.58301277e+01, -6.28712711e+01, -1.58009736e+01,
-                        1.88403744e-02,  9.53135933e-02, -2.73861279e-01, -6.98120750e-04};
+  float tuned_k[16] = {-2.61966701e+00, -1.59778473e+01, -6.33525917e+01, -1.59225589e+01,
+                        9.53859612e-02,  1.89127422e-02, -2.73861279e-01, -1.03913345e-03,
+                       -2.61966701e+00, -1.59778483e+01, -6.33525920e+01, -1.59225596e+01,
+                        1.89127422e-02,  9.53859612e-02, -2.73861279e-01, -1.02941933e-03};
   for (int i = 0; i < 16; i++)
     kf.K_lqi[i] = tuned_k[i];
 #else
   // LQR K matrix (2x6): state [x, x_dot, theta, theta_dot, i1, i2]
-  float tuned_k[12] = {-7.07106781e-01, -1.47239077e+01, -5.92821099e+01,
-                       -1.48942602e+01,  9.47867167e-02,  1.83134977e-02,
-                       -7.07106781e-01, -1.47239077e+01, -5.92821099e+01,
-                       -1.48942602e+01,  1.83134977e-02,  9.47867167e-02};
+  float tuned_k[12] = {-1.41421356e+00, -1.52115365e+01, -6.08750668e+01,
+                       -1.52966808e+01,  9.50298671e-02,  1.85566481e-02,
+                       -1.41421356e+00, -1.52115365e+01, -6.08750668e+01,
+                       -1.52966808e+01,  1.85566481e-02,  9.50298671e-02};
   for (int i = 0; i < 12; i++)
     kf.K_lqr[i] = tuned_k[i];
 #endif
@@ -156,12 +159,14 @@ void loop() {
     // 3) Control
     casadi_real u_new[2] = {0.0, 0.0};
 #ifdef USE_LQI
-    integral_states[0] += (kf.x_est[0] - target_position) * DT;
-    integral_states[1] += kf.x_est[2] * DT;
-    if (integral_states[0] >  INTEGRAL_LIMIT_X)     integral_states[0] =  INTEGRAL_LIMIT_X;
-    if (integral_states[0] < -INTEGRAL_LIMIT_X)     integral_states[0] = -INTEGRAL_LIMIT_X;
-    if (integral_states[1] >  INTEGRAL_LIMIT_THETA) integral_states[1] =  INTEGRAL_LIMIT_THETA;
-    if (integral_states[1] < -INTEGRAL_LIMIT_THETA) integral_states[1] = -INTEGRAL_LIMIT_THETA;
+    if(abs(u_applied[0]) < deadband_voltage || abs(u_applied[1]) < deadband_voltage) {
+      integral_states[0] += (kf.x_est[0] - target_position) * DT;
+      integral_states[1] += kf.x_est[2] * DT;
+      if (integral_states[0] >  INTEGRAL_LIMIT_X)     integral_states[0] =  INTEGRAL_LIMIT_X;
+      if (integral_states[0] < -INTEGRAL_LIMIT_X)     integral_states[0] = -INTEGRAL_LIMIT_X;
+      if (integral_states[1] >  INTEGRAL_LIMIT_THETA) integral_states[1] =  INTEGRAL_LIMIT_THETA;
+      if (integral_states[1] < -INTEGRAL_LIMIT_THETA) integral_states[1] = -INTEGRAL_LIMIT_THETA;
+    }
     kf.calculate_lqi(target_position, integral_states, u_new);
 #else
     kf.calculate_lqr(target_position, u_new);
@@ -175,7 +180,6 @@ void loop() {
 
     // 4) Apply Control
     // Limit voltage
-    float max_v = 10.9;
     for (int i = 0; i < 2; i++) {
       if (u_new[i] > max_v)
         u_new[i] = max_v;
@@ -186,8 +190,7 @@ void loop() {
     u_applied[0] = u_new[0]; u_applied[1] = u_new[1];
 
     // Symmetrically distribute the LQR requested voltages across both wheels
-    // Because tuned_k generates 0V for u_applied[0] and Vmax for u_applied[1],
-    // failing to average them literally leaves Motor 2 disconnected.
+    // This helps smooth out small asymmetries but is no longer strictly necessary
     casadi_real v_opt = (u_applied[0] + u_applied[1]) / 2.0;
 
     // HARDWARE POLARITY TOGGLE:
@@ -207,6 +210,13 @@ void loop() {
     else {
       mc.setSpeed(2, speed2);
       mc.setSpeed(3, speed3); // Drive the two physical wheels on the cart
+    }
+
+    // Overrun detection
+    unsigned long elapsed = micros() - last_time;
+    if (elapsed > (unsigned long)(DT * 1000000.0)) {
+      Serial.print("OVERRUN ");
+      Serial.println(elapsed);
     }
 
     // Live Serial Telemetry streaming back to the laptop
