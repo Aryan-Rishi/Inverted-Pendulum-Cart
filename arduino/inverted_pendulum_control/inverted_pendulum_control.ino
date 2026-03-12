@@ -18,12 +18,22 @@ RotaryEncoder pendulumEnc(D7, D6);
 bool tuning_mode = false;
 String serialBuffer = "";
 
+// Controller Selection: comment out to use plain LQR
+#define USE_LQI
+
 // Control Settings
 const double DT = 0.002; // 2ms loop (500Hz)
 KalmanFilter kf(DT);
 unsigned long last_time = 0;
 double target_position = 0.0;
 int print_counter = 0;
+
+#ifdef USE_LQI
+// Integral states [∫x, ∫theta] with anti-windup limits matching simulation
+casadi_real integral_states[2] = {0.0, 0.0};
+const casadi_real INTEGRAL_LIMIT_X     = 5.0;  // m·s
+const casadi_real INTEGRAL_LIMIT_THETA = 2.0;  // rad·s
+#endif
 
 // State and Control
 casadi_real z_meas[2] = {0.0, 0.0}; // [theta, x] ? Note: check order in CasADi
@@ -104,14 +114,25 @@ void setup() {
   pendulumEnc.setBoundaries(-2147483648, 2147483647);
   pendulumEnc.begin(false);
 
-  // Network initialisation removed due to ADC2 conflict  // Set default optimal
-  // tuned LQR K Matrix
+  // Network initialisation removed due to ADC2 conflict
+
+#ifdef USE_LQI
+  // LQI K matrix (2x8): augmented state [x, x_dot, theta, theta_dot, i1, i2, ∫x, ∫theta]
+  float tuned_k[16] = {-2.40452217e+00, -1.58301458e+01, -6.28712763e+01, -1.58009863e+01,
+                        9.53135933e-02,  1.88403744e-02, -2.73861279e-01, -5.20970871e-04,
+                       -2.40452217e+00, -1.58301277e+01, -6.28712711e+01, -1.58009736e+01,
+                        1.88403744e-02,  9.53135933e-02, -2.73861279e-01, -6.98120750e-04};
+  for (int i = 0; i < 16; i++)
+    kf.K_lqi[i] = tuned_k[i];
+#else
+  // LQR K matrix (2x6): state [x, x_dot, theta, theta_dot, i1, i2]
   float tuned_k[12] = {-7.07106781e-01, -1.47239077e+01, -5.92821099e+01,
                        -1.48942602e+01,  9.47867167e-02,  1.83134977e-02,
                        -7.07106781e-01, -1.47239077e+01, -5.92821099e+01,
                        -1.48942602e+01,  1.83134977e-02,  9.47867167e-02};
   for (int i = 0; i < 12; i++)
     kf.K_lqr[i] = tuned_k[i];
+#endif
 
   Serial.println("Pendulum Controller Ready.");
   while (!Serial.available());
@@ -132,9 +153,19 @@ void loop() {
     kf.predict(u_applied); // Uses last u
     kf.update(z_meas);
 
-    // 3) LQR Control
+    // 3) Control
     casadi_real u_new[2] = {0.0, 0.0};
+#ifdef USE_LQI
+    integral_states[0] += (kf.x_est[0] - target_position) * DT;
+    integral_states[1] += kf.x_est[2] * DT;
+    if (integral_states[0] >  INTEGRAL_LIMIT_X)     integral_states[0] =  INTEGRAL_LIMIT_X;
+    if (integral_states[0] < -INTEGRAL_LIMIT_X)     integral_states[0] = -INTEGRAL_LIMIT_X;
+    if (integral_states[1] >  INTEGRAL_LIMIT_THETA) integral_states[1] =  INTEGRAL_LIMIT_THETA;
+    if (integral_states[1] < -INTEGRAL_LIMIT_THETA) integral_states[1] = -INTEGRAL_LIMIT_THETA;
+    kf.calculate_lqi(target_position, integral_states, u_new);
+#else
     kf.calculate_lqr(target_position, u_new);
+#endif
 
     // Safety check during physical tuning
     if (tuning_mode) {

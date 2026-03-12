@@ -76,3 +76,24 @@ extern "C" int lqr_update_work_bytes(casadi_int *sz_arg, casadi_int* sz_res, cas
 #define lqr_update_SZ_RES 1
 #define lqr_update_SZ_IW 0
 #define lqr_update_SZ_W 0
+extern "C" int lqi_update(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem);
+extern "C" int lqi_update_alloc_mem(void);
+extern "C" int lqi_update_init_mem(int mem);
+extern "C" void lqi_update_free_mem(int mem);
+extern "C" int lqi_update_checkout(void);
+extern "C" void lqi_update_release(int mem);
+extern "C" void lqi_update_incref(void);
+extern "C" void lqi_update_decref(void);
+extern "C" casadi_int lqi_update_n_in(void);
+extern "C" casadi_int lqi_update_n_out(void);
+extern "C" casadi_real lqi_update_default_in(casadi_int i);
+extern "C" const char* lqi_update_name_in(casadi_int i);
+extern "C" const char* lqi_update_name_out(casadi_int i);
+extern "C" const casadi_int* lqi_update_sparsity_in(casadi_int i);
+extern "C" const casadi_int* lqi_update_sparsity_out(casadi_int i);
+extern "C" int lqi_update_work(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
+extern "C" int lqi_update_work_bytes(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w);
+#define lqi_update_SZ_ARG 3
+#define lqi_update_SZ_RES 1
+#define lqi_update_SZ_IW 0
+#define lqi_update_SZ_W 0

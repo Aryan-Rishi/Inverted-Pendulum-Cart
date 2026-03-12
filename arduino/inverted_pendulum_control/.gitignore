@@ -3,3 +3,4 @@ compile_commands.json
 
 Arduino.h
 test_ekf_lqr.*
+!test_ekf_lqr.cpp

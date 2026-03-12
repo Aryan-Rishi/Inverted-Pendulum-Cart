@@ -28,6 +28,7 @@
 #define casadi_f0 CASADI_PREFIX(f0)
 #define casadi_f1 CASADI_PREFIX(f1)
 #define casadi_f2 CASADI_PREFIX(f2)
+#define casadi_f3 CASADI_PREFIX(f3)
 #define casadi_s0 CASADI_PREFIX(s0)
 #define casadi_s1 CASADI_PREFIX(s1)
 #define casadi_s2 CASADI_PREFIX(s2)
@@ -35,6 +36,8 @@
 #define casadi_s4 CASADI_PREFIX(s4)
 #define casadi_s5 CASADI_PREFIX(s5)
 #define casadi_s6 CASADI_PREFIX(s6)
+#define casadi_s7 CASADI_PREFIX(s7)
+#define casadi_s8 CASADI_PREFIX(s8)
 #define casadi_sq CASADI_PREFIX(sq)
 
 /* Symbol visibility in DLLs */
@@ -61,6 +64,8 @@ static const casadi_int casadi_s3[3] = {1, 1, 1};
 static const casadi_int casadi_s4[3] = {2, 2, 1};
 static const casadi_int casadi_s5[3] = {6, 2, 1};
 static const casadi_int casadi_s6[3] = {2, 6, 1};
+static const casadi_int casadi_s7[3] = {8, 1, 1};
+static const casadi_int casadi_s8[3] = {2, 8, 1};
 
 /* ekf_predict:(x[6],u[2],P[6x6],Q[6x6],Ts)->(x_pred[6],P_pred[6x6]) */
 static int casadi_f0(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem) {
@@ -1307,6 +1312,158 @@ extern "C" CASADI_SYMBOL_EXPORT int lqr_update_work(casadi_int *sz_arg, casadi_i
 }
 
 extern "C" CASADI_SYMBOL_EXPORT int lqr_update_work_bytes(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w) {
+  if (sz_arg) *sz_arg = 3*sizeof(const casadi_real*);
+  if (sz_res) *sz_res = 1*sizeof(casadi_real*);
+  if (sz_iw) *sz_iw = 0*sizeof(casadi_int);
+  if (sz_w) *sz_w = 0*sizeof(casadi_real);
+  return 0;
+}
+
+/* lqi_update:(x_aug[8],K[2x8],target)->(u[2]) */
+static int casadi_f3(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem) {
+  casadi_real a0, a1, a2, a3, a4, a5, a6, a7, a8, a9;
+  a0=arg[1]? arg[1][0] : 0;
+  a1=arg[0]? arg[0][0] : 0;
+  a2=arg[2]? arg[2][0] : 0;
+  a1=(a1-a2);
+  a0=(a0*a1);
+  a2=arg[1]? arg[1][2] : 0;
+  a3=arg[0]? arg[0][1] : 0;
+  a2=(a2*a3);
+  a0=(a0+a2);
+  a2=arg[1]? arg[1][4] : 0;
+  a4=arg[0]? arg[0][2] : 0;
+  a2=(a2*a4);
+  a0=(a0+a2);
+  a2=arg[1]? arg[1][6] : 0;
+  a5=arg[0]? arg[0][3] : 0;
+  a2=(a2*a5);
+  a0=(a0+a2);
+  a2=arg[1]? arg[1][8] : 0;
+  a6=arg[0]? arg[0][4] : 0;
+  a2=(a2*a6);
+  a0=(a0+a2);
+  a2=arg[1]? arg[1][10] : 0;
+  a7=arg[0]? arg[0][5] : 0;
+  a2=(a2*a7);
+  a0=(a0+a2);
+  a2=arg[1]? arg[1][12] : 0;
+  a8=arg[0]? arg[0][6] : 0;
+  a2=(a2*a8);
+  a0=(a0+a2);
+  a2=arg[1]? arg[1][14] : 0;
+  a9=arg[0]? arg[0][7] : 0;
+  a2=(a2*a9);
+  a0=(a0+a2);
+  a0=(-a0);
+  if (res[0]!=0) res[0][0]=a0;
+  a0=arg[1]? arg[1][1] : 0;
+  a0=(a0*a1);
+  a1=arg[1]? arg[1][3] : 0;
+  a1=(a1*a3);
+  a0=(a0+a1);
+  a1=arg[1]? arg[1][5] : 0;
+  a1=(a1*a4);
+  a0=(a0+a1);
+  a1=arg[1]? arg[1][7] : 0;
+  a1=(a1*a5);
+  a0=(a0+a1);
+  a1=arg[1]? arg[1][9] : 0;
+  a1=(a1*a6);
+  a0=(a0+a1);
+  a1=arg[1]? arg[1][11] : 0;
+  a1=(a1*a7);
+  a0=(a0+a1);
+  a1=arg[1]? arg[1][13] : 0;
+  a1=(a1*a8);
+  a0=(a0+a1);
+  a1=arg[1]? arg[1][15] : 0;
+  a1=(a1*a9);
+  a0=(a0+a1);
+  a0=(-a0);
+  if (res[0]!=0) res[0][1]=a0;
+  return 0;
+}
+
+extern "C" CASADI_SYMBOL_EXPORT int lqi_update(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem){
+  return casadi_f3(arg, res, iw, w, mem);
+}
+
+extern "C" CASADI_SYMBOL_EXPORT int lqi_update_alloc_mem(void) {
+  return 0;
+}
+
+extern "C" CASADI_SYMBOL_EXPORT int lqi_update_init_mem(int mem) {
+  return 0;
+}
+
+extern "C" CASADI_SYMBOL_EXPORT void lqi_update_free_mem(int mem) {
+}
+
+extern "C" CASADI_SYMBOL_EXPORT int lqi_update_checkout(void) {
+  return 0;
+}
+
+extern "C" CASADI_SYMBOL_EXPORT void lqi_update_release(int mem) {
+}
+
+extern "C" CASADI_SYMBOL_EXPORT void lqi_update_incref(void) {
+}
+
+extern "C" CASADI_SYMBOL_EXPORT void lqi_update_decref(void) {
+}
+
+extern "C" CASADI_SYMBOL_EXPORT casadi_int lqi_update_n_in(void) { return 3;}
+
+extern "C" CASADI_SYMBOL_EXPORT casadi_int lqi_update_n_out(void) { return 1;}
+
+extern "C" CASADI_SYMBOL_EXPORT casadi_real lqi_update_default_in(casadi_int i) {
+  switch (i) {
+    default: return 0;
+  }
+}
+
+extern "C" CASADI_SYMBOL_EXPORT const char* lqi_update_name_in(casadi_int i) {
+  switch (i) {
+    case 0: return "x_aug";
+    case 1: return "K";
+    case 2: return "target";
+    default: return 0;
+  }
+}
+
+extern "C" CASADI_SYMBOL_EXPORT const char* lqi_update_name_out(casadi_int i) {
+  switch (i) {
+    case 0: return "u";
+    default: return 0;
+  }
+}
+
+extern "C" CASADI_SYMBOL_EXPORT const casadi_int* lqi_update_sparsity_in(casadi_int i) {
+  switch (i) {
+    case 0: return casadi_s7;
+    case 1: return casadi_s8;
+    case 2: return casadi_s3;
+    default: return 0;
+  }
+}
+
+extern "C" CASADI_SYMBOL_EXPORT const casadi_int* lqi_update_sparsity_out(casadi_int i) {
+  switch (i) {
+    case 0: return casadi_s1;
+    default: return 0;
+  }
+}
+
+extern "C" CASADI_SYMBOL_EXPORT int lqi_update_work(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w) {
+  if (sz_arg) *sz_arg = 3;
+  if (sz_res) *sz_res = 1;
+  if (sz_iw) *sz_iw = 0;
+  if (sz_w) *sz_w = 0;
+  return 0;
+}
+
+extern "C" CASADI_SYMBOL_EXPORT int lqi_update_work_bytes(casadi_int *sz_arg, casadi_int* sz_res, casadi_int *sz_iw, casadi_int *sz_w) {
   if (sz_arg) *sz_arg = 3*sizeof(const casadi_real*);
   if (sz_res) *sz_res = 1*sizeof(casadi_real*);
   if (sz_iw) *sz_iw = 0*sizeof(casadi_int);

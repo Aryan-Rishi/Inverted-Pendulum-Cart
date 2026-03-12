@@ -113,6 +113,23 @@ def generate_pendulum_cpp():
                            ['u'])
 
     # ========================================================================
+    # LQI CONTROL CALCULATION
+    # ========================================================================
+    # Augmented state: [x_ekf (6), integral_x, integral_theta]
+    x_aug = ca.SX.sym('x_aug', n_states + 2)
+    K_lqi = ca.SX.sym('K_lqi', n_inputs, n_states + 2)
+
+    # Target augmented state: [target_pos, 0, 0, 0, 0, 0, 0(∫x), 0(∫theta)]
+    target_state_aug = ca.vertcat(target_pos, ca.SX.zeros(n_states + 1))
+    u_lqi = -K_lqi @ (x_aug - target_state_aug)
+
+    lqi_func = ca.Function('lqi_update',
+                           [x_aug, K_lqi, target_pos],
+                           [u_lqi],
+                           ['x_aug', 'K', 'target'],
+                           ['u'])
+
+    # ========================================================================
     # CODE GENERATION
     # ========================================================================
     output_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../arduino/inverted_pendulum_control"))
@@ -126,6 +143,7 @@ def generate_pendulum_cpp():
     code_gen.add(predict_func)
     code_gen.add(update_func)
     code_gen.add(lqr_func)
+    code_gen.add(lqi_func)
 
     code_gen.generate()
     os.chdir(old_cwd)

@@ -18,6 +18,7 @@ public:
   casadi_real Q[36];      // 6x6 Flattened
   casadi_real R_noise[4]; // 2x2 Flattened
   casadi_real K_lqr[12];  // 2x6 Flattened
+  casadi_real K_lqi[16];  // 2x8 Flattened (LQR with integral action on x and theta)
 
   // Core state
   casadi_real x_est[6];
@@ -31,6 +32,9 @@ public:
 
   // Calculate LQR Control
   void calculate_lqr(casadi_real target_pos, casadi_real u_out[2]);
+
+  // Calculate LQI Control (augmented state with integral of x and theta)
+  void calculate_lqi(casadi_real target_pos, const casadi_real integral[2], casadi_real u_out[2]);
 
   double get_timestep() const { return timestep; }
 
@@ -48,6 +52,9 @@ private:
 
   const casadi_real *arg_lqr[3];
   casadi_real *res_lqr[1];
+
+  const casadi_real *arg_lqi[3];
+  casadi_real *res_lqi[1];
   
   // Workspace buffers to eliminate heap fragmentation
   casadi_int *iw_work;
