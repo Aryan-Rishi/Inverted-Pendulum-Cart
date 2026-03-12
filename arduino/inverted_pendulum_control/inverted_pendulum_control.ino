@@ -155,6 +155,9 @@ void loop() {
         u_new[i] = -max_v;
     }
 
+    u_applied[0] = u_new[0];
+    u_applied[1] = u_new[1];
+
     // Symmetrically distribute the LQR requested voltages across both wheels
     // Because tuned_k generates 0V for u_applied[0] and Vmax for u_applied[1],
     // failing to average them literally leaves Motor 2 disconnected.
