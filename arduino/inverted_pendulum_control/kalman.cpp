@@ -6,6 +6,7 @@ KalmanFilter::KalmanFilter(double timestep) : timestep(timestep) {
   memset(Q, 0, sizeof(Q));
   memset(R_noise, 0, sizeof(R_noise));
   memset(K_lqr, 0, sizeof(K_lqr));
+  memset(K_lqi, 0, sizeof(K_lqi));
   memset(x_est, 0, sizeof(x_est));
   memset(P_est, 0, sizeof(P_est));
 
@@ -23,10 +24,8 @@ KalmanFilter::KalmanFilter(double timestep) : timestep(timestep) {
   Q[3 * 6 + 3] = 100.0;  // theta_dot noise
 
   // TUNED MEASUREMENT NOISE (R): rotary encoders are exceptionally precise.
-  R_noise[0] = 0.001;  // X variance
-  R_noise[5] = 0.0001; // Theta variance
-  R_noise[10] = 0.1;  // I1 variance (increased)
-  R_noise[15] = 0.1;  // I2 variance
+  R_noise[0] = 0.001;  // X variance     (R[0][0])
+  R_noise[3] = 0.0001; // Theta variance (R[1][1])
 
   // Pre-allocate CasADi workspace buffers ONCE to prevent heap fragmentation
   casadi_int sz_arg, sz_res, sz_iw, sz_w;
@@ -41,6 +40,10 @@ KalmanFilter::KalmanFilter(double timestep) : timestep(timestep) {
   if(sz_w > max_sz_w) max_sz_w = sz_w;
 
   lqr_update_work(&sz_arg, &sz_res, &sz_iw, &sz_w);
+  if(sz_iw > max_sz_iw) max_sz_iw = sz_iw;
+  if(sz_w > max_sz_w) max_sz_w = sz_w;
+
+  lqi_update_work(&sz_arg, &sz_res, &sz_iw, &sz_w);
   if(sz_iw > max_sz_iw) max_sz_iw = sz_iw;
   if(sz_w > max_sz_w) max_sz_w = sz_w;
 
@@ -79,7 +82,7 @@ void KalmanFilter::predict(const casadi_real u[2]) {
   ekf_predict(arg_predict, res_predict, iw_work, w_work, 0);
 }
 
-void KalmanFilter::update(const casadi_real z[4]) {
+void KalmanFilter::update(const casadi_real z[2]) {
   // ekf_update arguments: [x_pred, P_pred, z, R]
   // outputs: [x_est, P_est, innovation, K]
 
@@ -99,6 +102,33 @@ void KalmanFilter::update(const casadi_real z[4]) {
   res_update[3] = K_kf;
 
   ekf_update(arg_update, res_update, iw_work, w_work, 0);
+}
+
+void KalmanFilter::calculate_lqi(casadi_real target_pos, const casadi_real integral[2], casadi_real u_out[2]) {
+  // lqi_update args: [x_aug (8), K (2x8), target] -> [u]
+  // Augmented state: [x_est (6), integral_x, integral_theta]
+  casadi_real x_aug[8];
+  memcpy(x_aug, x_est, sizeof(x_est));
+  x_aug[6] = integral[0];
+  x_aug[7] = integral[1];
+
+  casadi_real target_array[1] = {target_pos};
+
+  // Convert row-major K_lqi (2x8) to column-major for CasADi
+  casadi_real K_col_major[16];
+  for (int row = 0; row < 2; row++) {
+    for (int col = 0; col < 8; col++) {
+      K_col_major[col * 2 + row] = K_lqi[row * 8 + col];
+    }
+  }
+
+  arg_lqi[0] = x_aug;
+  arg_lqi[1] = K_col_major;
+  arg_lqi[2] = target_array;
+
+  res_lqi[0] = u_out;
+
+  lqi_update(arg_lqi, res_lqi, iw_work, w_work, 0);
 }
 
 void KalmanFilter::calculate_lqr(casadi_real target_pos, casadi_real u_out[2]) {

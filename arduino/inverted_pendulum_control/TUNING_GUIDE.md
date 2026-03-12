@@ -5,7 +5,7 @@ This guide details the procedure for deploying and tuning the LQR and EKF contro
 ## Overview
 The architecture utilises **Hybrid Intelligence**. Matrix calculations for the Extended Kalman Filter (EKF) and the LQR control action are generated dynamically by CasADi into optimised C++ functions. This means the heavy lifting is mapped symbollically in Python but executed safely on the microcontroller. 
 
-Tuning parameters (such as the LQR Gain Matrix $K$) can be hot-swapped over Wi-Fi using the Python CLI tool, preventing the need to reflash the ESP32 for every tuning adjustment.
+Tuning parameters (such as the LQR Gain Matrix $K$) can be hot-swapped over USB serial using the Python CLI tool, preventing the need to reflash the ESP32 for every tuning adjustment. Note: Wi-Fi tuning was removed due to an ADC2 conflict on the ESP32 Nano.
 
 ## Prerequisites
 1) **Characterise the Motor:** First, run the `MotorKalmanEstimation` sketch provided by your colleague to obtain the $R$, $L$, $K_e$, and $K_t$ physical constants of the motor over the Serial Monitor.
@@ -23,7 +23,7 @@ Tuning parameters (such as the LQR Gain Matrix $K$) can be hot-swapped over Wi-F
 3) Leave the USB data cable plugged in; this connection will be used for both power and live telemetry/tuning. Note down the **COM Port** (e.g., `COM3`, `/dev/ttyUSB0`, or `/dev/cu.usbserial-...`) that the Arduino is connected to.
 
 ## Step 2: Wired USB Tuning
-The control loop runs at a fixed frequency (e.g., 200Hz). It expects a target position and an initialised LQR Gain matrix $K$. By default, $K$ is initialised to zero, so the pendulum will not attempt to balance until you send tuning parameters.
+The control loop runs at a fixed frequency (200Hz). It expects a target position and an initialised LQR Gain matrix $K$. By default, $K$ is initialised to a pre-tuned set of values embedded in the sketch, so the pendulum will begin attempting to balance immediately on startup. You can override $K$ at any time via serial commands without reflashing.
 
 To send tuning parameters from your laptop to the robot:
 1) Navigate to the root directory where the tuner script is located.
@@ -52,6 +52,18 @@ If you prefer not to use the Python script, you can send commands directly from 
 4) Paste your array (e.g., `K 10.5 1.2 -30.0 4.1 0.0 0.0 10.5 1.2 -30.0 4.1 0.0 0.0`) and hit Enter to update the gains.
 5) Type `TUNE OFF` and hit Enter to resume balancing.
 6) You can command targets and missions manually by typing `TARGET 0.5` or `MISSION C`.
+
+## Desktop Testing (without hardware)
+Before flashing, you can validate the EKF and LQR logic on your development machine using the included test harness.
+
+**Compile and run:**
+```bash
+cd arduino/inverted_pendulum_control
+g++ -std=c++17 -I. test_ekf_lqr.cpp kalman.cpp pendulum_ekf_lqr.cpp -o test_ekf_lqr -lm
+./test_ekf_lqr
+```
+
+The test harness uses the same `KalmanFilter` class, CasADi functions, and default $K$ gains as the Arduino sketch. It runs five checks: predict from rest, measurement update convergence, LQR non-zero output, LQR equilibrium, and a 100-step closed-loop simulation. A stub `Arduino.h` in the same directory satisfies the Arduino include without any Arduino SDK installed.
 
 ## Troubleshooting
 **Serial Port Access Denied:**

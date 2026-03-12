@@ -23,15 +23,15 @@ def generate_pendulum_cpp():
         pend_damp=0.01,
         position_sensor=MockSensor(noise=False),
         angle_sensor=MockSensor(noise=False),
-        motor_current_limit=50.0, # High limit
-        motor_k_emf=[1.46, 1.46],
-        motor_k_torque=[0.26, 0.26],
-        motor_inductance=[4.982e-3, 4.982e-3],
-        motor_resistance=[4.092, 4.092]
+        motor_current_limit=1.7,
+        motor_k_emf=[0.497, 0.497],
+        motor_k_torque=[0.258, 0.258],
+        motor_inductance=[5e-3, 5e-3],
+        motor_resistance=[6.5, 6.5]
     )
 
     n_states = 6  # [x, x_dot, theta, theta_dot, i1, i2]
-    n_meas = 4    # [x, theta, i1, i2] (from encoders and current sensors)
+    n_meas = 2    # [x, theta] (from encoders)
     n_inputs = 2  # [V1, V2] (No disturbance T_load for control law)
 
     # Symbolic variables
@@ -48,17 +48,16 @@ def generate_pendulum_cpp():
 
     Ts = ca.SX.sym('Ts', 1)  # Timestep as input param
 
-    # Continuous dynamics (f_cont: dxdt)
-    f_cont = system.dxdt(0, x, u, 0)
-    
-    # Discrete-time dynamics (Euler) for EKF
-    x_next = x + f_cont * Ts
+    # Discrete-time dynamics using ZOH for current states (matches simulator)
+    # u_full adds T=0 torque disturbance as required by system.dynamics()
+    u_full = ca.vertcat(u, 0)
+    x_next = system.dynamics(x, u_full, Ts[0])
 
     # State transition Jacobian (F)
     F = ca.jacobian(x_next, x)
 
-    # Measurement model: We measure x (pos), theta (angle), and i1, i2 (currents)
-    h = ca.vertcat(x[0], x[2], x[4], x[5])
+    # Measurement model: We measure x (pos) and theta (angle) from encoders only
+    h = ca.vertcat(x[0], x[2])
     H = ca.jacobian(h, x)
 
     # ========================================================================
@@ -79,10 +78,10 @@ def generate_pendulum_cpp():
     x_pred_sym = ca.SX.sym('x_pred', n_states)
     P_pred_sym = ca.SX.sym('P_pred', n_states, n_states)
 
-    h_pred = ca.vertcat(x_pred_sym[0], x_pred_sym[2], x_pred_sym[4], x_pred_sym[5])
+    h_pred = ca.vertcat(x_pred_sym[0], x_pred_sym[2])  # x, theta
     innovation = z - h_pred
 
-    H_pred = ca.jacobian(ca.vertcat(x_pred_sym[0], x_pred_sym[2], x_pred_sym[4], x_pred_sym[5]), x_pred_sym)
+    H_pred = ca.jacobian(ca.vertcat(x_pred_sym[0], x_pred_sym[2]), x_pred_sym)
     S = H_pred @ P_pred_sym @ H_pred.T + R_noise
     K_kf = P_pred_sym @ H_pred.T @ ca.inv(S)
 
@@ -114,6 +113,23 @@ def generate_pendulum_cpp():
                            ['u'])
 
     # ========================================================================
+    # LQI CONTROL CALCULATION
+    # ========================================================================
+    # Augmented state: [x_ekf (6), integral_x, integral_theta]
+    x_aug = ca.SX.sym('x_aug', n_states + 2)
+    K_lqi = ca.SX.sym('K_lqi', n_inputs, n_states + 2)
+
+    # Target augmented state: [target_pos, 0, 0, 0, 0, 0, 0(∫x), 0(∫theta)]
+    target_state_aug = ca.vertcat(target_pos, ca.SX.zeros(n_states + 1))
+    u_lqi = -K_lqi @ (x_aug - target_state_aug)
+
+    lqi_func = ca.Function('lqi_update',
+                           [x_aug, K_lqi, target_pos],
+                           [u_lqi],
+                           ['x_aug', 'K', 'target'],
+                           ['u'])
+
+    # ========================================================================
     # CODE GENERATION
     # ========================================================================
     output_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../arduino/inverted_pendulum_control"))
@@ -127,6 +143,7 @@ def generate_pendulum_cpp():
     code_gen.add(predict_func)
     code_gen.add(update_func)
     code_gen.add(lqr_func)
+    code_gen.add(lqi_func)
 
     code_gen.generate()
     os.chdir(old_cwd)

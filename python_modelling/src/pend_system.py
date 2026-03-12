@@ -177,7 +177,7 @@ class CartPendulumSystem:
     self.state = np.array(state, dtype=float) if state and len(state) == 4 + self.motor_count else np.zeros((4 + self.motor_count,))
     self._t = 0
 
-  def step(self, dt : float, V : float = 0, T : float = 0):
+  def step(self, dt : float, V : float | np.ndarray = 0, T : float = 0):
     self.state = odeint(self.dxdt,self.state, [self._t, self._t+dt], tfirst=True, args=(V,T,))[-1]
     self._t += dt
 
@@ -324,10 +324,42 @@ class CartPendulumSystem:
     T = u[self.motor_count]
 
     x_dot = self.dxdt(0, x, V = V, T = T)
-    if isinstance(x_dot, ca.SX) or isinstance(x_dot, sp.Matrix):
+
+    if isinstance(x_dot, sp.Matrix):
       return x + x_dot * Ts
+
+    is_sx = isinstance(x_dot, ca.SX)
+
+    if not is_sx:
+      # Numeric path: convert any CasADi DM to plain numpy (DM can leak in via
+      # the covariance/state update in the EKF when J is a CasADi Function output)
+      if hasattr(x, 'full'):
+        x = np.array(x.full()).squeeze()
+      elif not isinstance(x, np.ndarray):
+        x = np.asarray(x, dtype=float)
+      if hasattr(x_dot, 'full'):
+        x_dot = np.array(x_dot.full()).squeeze()
+      exp_func = np.exp
     else:
-      return x + x_dot.squeeze() * Ts
+      exp_func = ca.exp
+
+    # Euler for mechanical states
+    mech_next = x[:4] + x_dot[:4] * Ts
+
+    # Exact ZOH discretization for current states: unconditionally stable
+    # Solves di/dt = -(R/L)*i + f exactly over [0, Ts] with f held constant
+    current_next = []
+    for i in range(self.motor_count):
+      a = -float(self.m_R[i]) / float(self.m_L[i])  # decay rate -R/L
+      V_i = V[i]
+      forcing = -(float(self.m_Ke[i]) * self.m_G) / (float(self.m_L[i]) * self.r) * x[1] + V_i / float(self.m_L[i])
+      eaTs = exp_func(a * Ts)
+      current_next.append(eaTs * x[4+i] + (eaTs - 1.0) / a * forcing)
+
+    if is_sx:
+      return ca.vertcat(mech_next, *current_next)
+    else:
+      return np.hstack([mech_next, np.array(current_next, dtype=float)])
   
   def calculate_jacobian(self, Ts : float, generate_c : bool = False):
     print("Calculating system jacobian" + " code gen" if generate_c else "")

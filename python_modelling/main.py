@@ -66,10 +66,12 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
     start_time = time.time_ns()
     control_signal = controller.update(state, config.sim_timestep)
     if hasattr(control_signal, "__iter__"):
-      for sig in control_signal:
-        sig = clamp(sig , -config.voltage_limit, config.voltage_limit)
+      control_signal = np.array([clamp(s, -config.voltage_limit, config.voltage_limit) for s in control_signal])
+      control_signal = np.where(np.abs(control_signal) < config.motor_deadband_voltage, 0.0, control_signal)
     else:
-      control_signal = clamp(control_signal , -config.voltage_limit, config.voltage_limit)
+      control_signal = clamp(control_signal, -config.voltage_limit, config.voltage_limit)
+      if abs(control_signal) < config.motor_deadband_voltage:
+        control_signal = 0.0
       
     controller_update_times.append(time.time_ns() - start_time) # Controller timing
     if estimator is not None and hasattr(control_signal, "__iter__"):
@@ -141,6 +143,8 @@ if __name__ == "__main__":
   # Only import the controller we actually need
   if args.controller == 'LQR':
     from system_controller.lqr_controller import LQRController as Controller
+  elif args.controller == 'LQI':
+    from system_controller.lqi_controller import LQIController as Controller
   elif args.controller == 'PID':
     from system_controller.pid_controller import PIDController as Controller
   elif args.controller == 'MPC':
@@ -151,31 +155,46 @@ if __name__ == "__main__":
     raise Exception("Invalid controller specified")
 
   system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, 
-                              position_sensor = MockSensor(noise=True, magnitude=0.02),
-                              angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000, bias_resolution = True),
+                              position_sensor = MockSensor(noise=False, magnitude=0.02, resolution = 5.3899874e-4),
+                              angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2.0*np.pi/(1000*4)),
                               motor_current_limit=config.current_limit,
-                              motor_k_emf=[0.4, 0.4],
-                              motor_k_torque=[0.35, 0.4],
-                              motor_inductance=[0.01, 0.01],
-                              motor_resistance=[4, 4]) # 1000CPR sensor
+                              motor_k_emf=[0.497, 0.497],
+                              motor_k_torque=[0.258, 0.258],
+                              motor_inductance=[5e-3, 5e-3],
+                              motor_resistance=[6.5, 6.5]
+                              )
   system.init([0,0,mission.starting_angle / 180 * np.pi,0] + [0]*system.motor_count)
-  system.calculate_jacobian(config.sim_timestep, generate_c=True)
+  system.calculate_jacobian(config.sim_timestep, generate_c=False)
 
   Q = np.array([[9.48764727e-00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00] + [0.00000000e+00] * system.motor_count,
                 [0.00000000e+00, 3.67835076e-04, 0.00000000e+00, 0.00000000e+00] + [0.00000000e+00] * system.motor_count,
                 [0.00000000e+00, 0.00000000e+00, 6.76380213e-02, 0.00000000e+00] + [0.00000000e+00] * system.motor_count,
                 [0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 5.95601388e-00] + [0.00000000e+00] * system.motor_count] + 
                [[0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00] + [1 if i == j else 0 for j in range(system.motor_count)] for i in range(system.motor_count)])
-  R = np.array([[1.00000000e+06, 0.00000000e+00],
-                [0.00000000e+00, 3.28986813e+02]])
+  # Quantization variance * 10 to account for real-world noise (vibration, EMI, encoder bounce)
+  R = np.array([[(5.3899874e-4)**2 / 12 * 10,              0.0],
+                [0.0,              (2.0*np.pi/(1000*4))**2 / 12 * 10]])
   estimator = Observer(system, config.sim_timestep, Q, R)
   # estimator = None
-  controller = Controller()
+  if args.controller == 'LQI':
+    controller = Controller(integrate_below_deadband_only=config.lqi_integrate_below_deadband_only, # type: ignore
+                            deadband_voltage=config.motor_deadband_voltage) # type: ignore
+  else:
+    controller = Controller()
   
-  if args.controller == 'LQR' and Controller:
+  if args.controller == 'LQR':
     from system_controller.lqr_controller import calc_lqr
-    controller.K = calc_lqr(*system.get_linearised_matrices_single_input()) # type: ignore
+    lqr_Q = np.diag([4.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+    controller.K = calc_lqr(*system.get_linearised_matrices_single_input(), Q=lqr_Q) # type: ignore
     print("Updated controller K-matrix to ", controller.K) # type: ignore
+  elif args.controller == 'LQI':
+    from system_controller.lqi_controller import calc_lqi
+    # physical states: [x, x_dot, theta, theta_dot, i1..in]
+    # Integral weights (last 2): small = slow integrator, reduces limit cycling with deadband
+    # High x penalisation improves mission C performance, could cause issues with mission A?
+    lqi_Q = np.diag([4.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.15, 0.1])  # [∫x weight, ∫theta weight]
+    controller.K = calc_lqi(*system.get_linearised_matrices_single_input(), Q=lqi_Q) # type: ignore
+    print("Updated LQI controller K-matrix to ", controller.K) # type: ignore
 
   fig, ax = plt.subplots(1,1, figsize=(8 + 4*abs(mission.target_position),6))
   ax.set_aspect("equal")
