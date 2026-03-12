@@ -21,6 +21,7 @@ KalmanFilter::KalmanFilter(double timestep) : timestep(timestep) {
   // to force the Kalman filter to derive velocities from the precise encoders 
   // instead of blindly trusting its gravity model simulation.
   Q[1 * 6 + 1] = 10.0;   // x_dot noise
+  Q[2 * 6 + 2] = 1;      // theta noise
   Q[3 * 6 + 3] = 100.0;  // theta_dot noise
 
   // TUNED MEASUREMENT NOISE (R): rotary encoders are exceptionally precise.

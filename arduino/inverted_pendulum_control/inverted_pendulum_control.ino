@@ -49,7 +49,7 @@ casadi_real z_meas[2] = {0.0, 0.0}; // [theta, x] ? Note: check order in CasADi
 casadi_real u_applied[2] = {0.0, 0.0}; // [V1, V2]
 
 const float max_v = 12;
-const float deadband_voltage = 0.25; // Minimum voltage which activates the motors
+const float deadband_voltage = 4.5; // Minimum voltage which activates the motors
 
 void stop_running() {
   running = false;
@@ -64,12 +64,12 @@ void stop_running() {
 void check_button() {
   bool reading = digitalRead(BUTTON_PIN);
   if (reading != last_button_state) {
-    last_debounce_time = millis();
-  }
-  if ((millis() - last_debounce_time) >= DEBOUNCE_MS) {
-    // Trigger on falling edge (button pressed, active low)
-    if (reading == LOW && last_button_state == HIGH) {
-        stop_running();
+    if ((millis() - last_debounce_time) >= DEBOUNCE_MS) {
+      last_debounce_time = millis();
+      // Trigger on falling edge (button pressed, active low)
+      if (reading == LOW && last_button_state == HIGH) {
+          stop_running();
+      }
     }
   }
   last_button_state = reading;
@@ -151,10 +151,8 @@ void setup() {
 
 #ifdef USE_LQI
   // LQI K matrix (2x8): augmented state [x, x_dot, theta, theta_dot, i1, i2, ∫x, ∫theta]
-  float tuned_k[16] = {-2.61966701e+00, -1.59778473e+01, -6.33525917e+01, -1.59225589e+01,
-                        9.53859612e-02,  1.89127422e-02, -2.73861279e-01, -1.03913345e-03,
-                       -2.61966701e+00, -1.59778483e+01, -6.33525920e+01, -1.59225596e+01,
-                        1.89127422e-02,  9.53859612e-02, -2.73861279e-01, -1.02941933e-03};
+  float tuned_k[16] = {-2.713650846335584,-21.562235119900365,-73.19369940577131,-18.4505419971993,0.09523352541892477,0.018760306435968713,-0.27386127875224053,0.03330983385392651,
+-2.713650846335115,-21.563300046495332,-73.19400372372465,-18.451289531978006,0.018760306435968713,0.095233525418918,-0.2738612787521942,0.04375232322489868};
   for (int i = 0; i < 16; i++)
     kf.K_lqi[i] = tuned_k[i];
 #else
@@ -171,6 +169,7 @@ void setup() {
 
   Serial.println("Pendulum Controller Ready. Press button or send any serial to start.");
   while (!Serial.available() && digitalRead(BUTTON_PIN) == HIGH);
+  last_debounce_time = millis();
   running = true;
 }
 
@@ -225,28 +224,18 @@ void loop() {
 
     u_applied[0] = u_new[0]; u_applied[1] = u_new[1];
 
-    // Symmetrically distribute the LQR requested voltages across both wheels
-    // This helps smooth out small asymmetries but is no longer strictly necessary
-    casadi_real v_opt = (u_applied[0] + u_applied[1]) / 2.0;
-
     // HARDWARE POLARITY TOGGLE:
     // If the cart constantly runs away from the falling pendulum (positive feedback / always drifting one direction), 
     // change this multiplier from 1.0 to -1.0. 
     // If wheels still spin opposite to each other, add a minus sign to ONLY ONE of the speeds below.
-    float motor_direction_multiplier = -2; 
+    float motor_direction_multiplier = -1; 
 
     // Send to motoron (Map -12..12V to -800..800 speed command roughly)
-    int16_t speed2 = (int16_t)((v_opt / max_v) * 800.0 * motor_direction_multiplier);
-    int16_t speed3 = (int16_t)((v_opt / max_v) * 800.0 * motor_direction_multiplier);
+    int16_t speed2 = (int16_t)((u_applied[0] / max_v) * 800.0 * motor_direction_multiplier);
+    int16_t speed3 = (int16_t)((u_applied[1] / max_v) * 800.0 * motor_direction_multiplier);
     
-
-    if (kf.x_est[4] < -3.5 || kf.x_est[5] < -3.5) {
-      mc.coastNow(); // Safety - current sensors are erroneous (implies no 10.9V pouwer)
-    }
-    else {
-      mc.setSpeed(2, speed2);
-      mc.setSpeed(3, speed3); // Drive the two physical wheels on the cart
-    }
+    mc.setSpeed(2, speed2);
+    mc.setSpeed(3, speed3); // Drive the two physical wheels on the cart
 
     // Overrun detection
     unsigned long elapsed = micros() - last_time;
@@ -261,10 +250,12 @@ void loop() {
       Serial.print("STATE ");
       for (int i = 0; i < 6; i++) {
         Serial.print(kf.x_est[i], 4);
-        Serial.print(" ");
+        Serial.print(F(" "));
       }
       Serial.print("U ");
-      Serial.println(u_applied[0], 2);
+      Serial.print(u_applied[0], 2);
+      Serial.print(F(" "));
+      Serial.println(u_applied[1], 2);
       print_counter = 0;
     }
   }
