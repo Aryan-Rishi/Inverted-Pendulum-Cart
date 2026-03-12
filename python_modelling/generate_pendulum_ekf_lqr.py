@@ -27,7 +27,8 @@ def generate_pendulum_cpp():
         motor_k_emf=[0.497, 0.497],
         motor_k_torque=[0.258, 0.258],
         motor_inductance=[5e-3, 5e-3],
-        motor_resistance=[6.5, 6.5]
+        motor_resistance=[6.5, 6.5],
+        wheel_radius=50e-3
     )
 
     n_states = 6  # [x, x_dot, theta, theta_dot, i1, i2]

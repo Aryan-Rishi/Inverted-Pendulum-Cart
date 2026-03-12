@@ -12,16 +12,15 @@ KalmanFilter::KalmanFilter(double timestep) : timestep(timestep) {
 
   // Basic Identity for initial P
   for (int i = 0; i < 6; i++) {
-    P_est[i * 6 + i] = 1.0;
+    P_est[i * 6 + i] = 0.001;
     Q[i * 6 + i] = 0.01;
   }
 
   // TUNED PROCESS NOISE (Q): Velocity channels are unmeasured. The physical 
   // Euler integration is an approximation. We heavily inflate process noise 
   // to force the Kalman filter to derive velocities from the precise encoders 
-  // instead of blindly trusting its gravity model simulation.
-  Q[1 * 6 + 1] = 10.0;   // x_dot noise
-  Q[2 * 6 + 2] = 1;      // theta noise
+  // instead of blindly tru
+
   Q[3 * 6 + 3] = 100.0;  // theta_dot noise
 
   // TUNED MEASUREMENT NOISE (R): rotary encoders are exceptionally precise.
