@@ -5,7 +5,8 @@ real_time : bool = False
 
 voltage_limit : float = 12 # Volts
 current_limit : float = 1.7  # Amps
-motor_deadband_voltage : float = 0.25  # Volts - minimum voltage to overcome static friction
+motor_deadband_voltage : float = 1.5  # Volts - true motor deadband (freewheeling threshold)
+cart_coulomb_friction : float = 4.8  # N - estimated from (4.5V - 1.5V) on-ground vs freewheel threshold
 
 input_disturbance_torque = 3 # Nm - applied to pendulum
 input_disturbance_force = 10 # N  - applied to cart
@@ -21,7 +22,7 @@ missions : dict[str, Mission] = {
       {"t":0.5, "torque": 0, "force": 20},
       {"t":2, "torque": -4, "force": 0},
     ]),
-  'B': Mission(22.5, target_position=0, disturbances=None),
+  'B': Mission(12.5, target_position=0, disturbances=None),
   'C': Mission(0, target_position=2, disturbances=None)
 }
 

@@ -1,11 +1,13 @@
-from system_controller.lqi_controller import LQIController, calc_lqi
+from system_controller.lqi_controller import calc_lqi
+from system_controller.lqr_controller import calc_lqr
 import python_modelling.config as config
 from python_modelling.src.pend_system import CartPendulumSystem
 from python_modelling.src.pend_system import MockSensor
 
 import numpy as np
 
-system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, 
+system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01,
+                            cart_coulomb_friction=config.cart_coulomb_friction,
                             position_sensor = MockSensor(noise=False, magnitude=0.02, resolution = 5.3899874e-4),
                             angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2.0*np.pi/(1000*4)),
                             motor_current_limit=config.current_limit,
@@ -17,8 +19,15 @@ system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01,
                             )
 system.calculate_jacobian(config.sim_timestep, generate_c=False)
 
-# lqi_Q = np.diag([1.0, 0.5, 4.5, 3, 0.5, 0.5, 0.15, 0.3])  # [∫x weight, ∫theta weight]
-lqi_Q = np.diag([4.0, 1, 3.5, 6, 0.1, 0.1, 0.02, 0.1])  # [∫x weight, ∫theta weight]
+# lqi_Q = np.diag([4.0, 1, 3.5, 6, 0.001, 0.001, 0.05, 0.2])  # [∫x weight, ∫theta weight]
+# lqi_Q = np.diag([4.0, 1, 3.5, 6, 0.001, 0.001, 0.01, 0.05])  # [∫x weight, ∫theta weight]
+lqi_Q = np.diag([1000.0, 0.2, 0.5, 1.0, 0.001, 0.001, 0.15, 0.1])  # [∫x weight, ∫theta weight]
 gains = calc_lqi(*system.get_linearised_matrices_single_input(), Q = lqi_Q)
+for g in gains:
+  print(*g,sep=",",end=",\n")
+
+print()
+lqr_Q = np.diag([1.0, 0.5, 1, 0.7, 0.001, 0.001])  # [∫x weight, ∫theta weight]
+gains = calc_lqr(*system.get_linearised_matrices_single_input(), Q = lqr_Q)
 for g in gains:
   print(*g,sep=",",end=",\n")

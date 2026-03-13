@@ -154,14 +154,16 @@ if __name__ == "__main__":
   else:
     raise Exception("Invalid controller specified")
 
-  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, 
+  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01,
+                              cart_coulomb_friction=config.cart_coulomb_friction,
                               position_sensor = MockSensor(noise=False, magnitude=0.02, resolution = 5.3899874e-4),
                               angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2.0*np.pi/(1000*4)),
                               motor_current_limit=config.current_limit,
                               motor_k_emf=[0.497, 0.497],
                               motor_k_torque=[0.258, 0.258],
                               motor_inductance=[5e-3, 5e-3],
-                              motor_resistance=[6.5, 6.5]
+                              motor_resistance=[6.5, 6.5],
+                              wheel_radius=0.05
                               )
   system.init([0,0,mission.starting_angle / 180 * np.pi,0] + [0]*system.motor_count)
   system.calculate_jacobian(config.sim_timestep, generate_c=False)
@@ -192,7 +194,7 @@ if __name__ == "__main__":
     # physical states: [x, x_dot, theta, theta_dot, i1..in]
     # Integral weights (last 2): small = slow integrator, reduces limit cycling with deadband
     # High x penalisation improves mission C performance, could cause issues with mission A?
-    lqi_Q = np.diag([4.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.15, 0.1])  # [∫x weight, ∫theta weight]
+    lqi_Q = np.diag([1000.0, 0.2, 0.5, 1.0, 0.001, 0.001, 0.15, 0.1])  # [∫x weight, ∫theta weight]
     controller.K = calc_lqi(*system.get_linearised_matrices_single_input(), Q=lqi_Q) # type: ignore
     print("Updated LQI controller K-matrix to ", controller.K) # type: ignore
 

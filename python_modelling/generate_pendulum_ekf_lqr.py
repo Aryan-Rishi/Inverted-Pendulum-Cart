@@ -9,7 +9,9 @@ import os
 import sys
 
 # Add python_modelling to path to import pend_system
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for config
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+import config
 from python_modelling.src.pend_system import CartPendulumSystem
 from python_modelling.src.mock_sensor import MockSensor
 
@@ -21,9 +23,10 @@ def generate_pendulum_cpp():
     system = CartPendulumSystem(
         ts=-1,  # Continuous
         pend_damp=0.01,
+        cart_coulomb_friction=config.cart_coulomb_friction,
         position_sensor=MockSensor(noise=False),
         angle_sensor=MockSensor(noise=False),
-        motor_current_limit=1.7,
+        motor_current_limit=config.current_limit,
         motor_k_emf=[0.497, 0.497],
         motor_k_torque=[0.258, 0.258],
         motor_inductance=[5e-3, 5e-3],

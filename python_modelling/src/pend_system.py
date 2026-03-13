@@ -15,10 +15,11 @@ from python_modelling.src.mock_sensor import MockSensor
 class CartPendulumSystem:
   g = 9.81
 
-  def __init__(self, 
-               cart_mass : float = 1, 
+  def __init__(self,
+               cart_mass : float = 1,
                cart_damping : float = 0,
-               pend_mass : float = 0.05, 
+               cart_coulomb_friction : float = 0,
+               pend_mass : float = 0.05,
                pend_len : float = 0.7, 
                pend_damp : float = 0.005,
                pend_inertia : float = 0, # Ignored in simulation since we don't have physical characteristics yet
@@ -37,6 +38,7 @@ class CartPendulumSystem:
 
     self.M = cart_mass
     self.b = cart_damping
+    self.cart_coulomb_F = cart_coulomb_friction
     self.m = pend_mass
     self.L = pend_len
     self.c = pend_damp
@@ -88,32 +90,35 @@ class CartPendulumSystem:
   | theta_dot |
   | i_1...n   |
   """
-  def dxdt(self, t, x : np.ndarray, V : float | np.ndarray = 0, T : float = 0):
+  def dxdt(self, t, x : np.ndarray, V : float | np.ndarray = 0, T : float = 0, k=10):
     is_sympy = isinstance(self.M, sp.Basic) or isinstance(x, sp.Matrix) or (isinstance(x, (list, np.ndarray)) and len(x) > 0 and isinstance(x[0], sp.Basic))
     is_casadi = isinstance(x[2], ca.SX) if not is_sympy else False
 
     if is_sympy:
-      sin_func, cos_func, sum_func = sp.sin, sp.cos, sum
+      sin_func, cos_func, sum_func, tanh_func = sp.sin, sp.cos, sum, sp.tanh
     elif is_casadi:
-      sin_func, cos_func, sum_func = ca.sin, ca.cos, ca.sum1
+      sin_func, cos_func, sum_func, tanh_func = ca.sin, ca.cos, ca.sum1, ca.tanh
     else:
-      sin_func, cos_func, sum_func = np.sin, np.cos, np.sum
+      sin_func, cos_func, sum_func, tanh_func = np.sin, np.cos, np.sum, np.tanh
 
     sth = sin_func(x[2])
     cth = cos_func(x[2])
     det = (self.M+self.m)*(self.m*self.L**2 + self.I) - (self.m*self.L*cth)**2 # type: ignore
 
     # Handle motor forces
+    # Coulomb friction: smooth sign approximation valid for all backends (numpy/sympy/casadi)
+    # k=100 saturates tanh by ~0.03 m/s, closely approximating sign(x_dot) elsewhere
+    coulomb = self.cart_coulomb_F * tanh_func(k * x[1])  # type: ignore
     if is_sympy or is_casadi:
       if self.motor_count == 1:
         motor_force_contribution = self.m_G/self.r * x[4] * self.m_Kt # type: ignore
       else:
         motor_force_contribution = sum(self.m_G/self.r * x[4+i] * self.m_Kt[i] for i in range(self.motor_count)) # type: ignore
-      F_motors = motor_force_contribution - self.b*x[1] # type: ignore
+      F_motors = motor_force_contribution - self.b*x[1] - coulomb # type: ignore
     else:
       # Numeric case
       motor_forces = (self.m_G/self.r * x[4:] * self.m_Kt) - self.b*x[1] # type: ignore
-      F_motors = sum_func(motor_forces) # type: ignore
+      F_motors = sum_func(motor_forces) - coulomb # type: ignore
 
     main_state_list = [
       x[1],
@@ -230,7 +235,7 @@ class CartPendulumSystem:
   
   @staticmethod
   def get_linearised_symbolic(n_motors):
-    M,b,m,L,c,I,m_G,r,g = sp.symbols('M b m L c I m_G r g', positive=True, real=True)  # parameters
+    M,b,F_c,m,L,c,I,m_G,r,g = sp.symbols('M b F_c m L c I m_G r g', positive=True, real=True)  # parameters
 
     m_Kt = []; m_Ke = []; m_R = []; m_L = []
     for i in range(n_motors):
@@ -242,6 +247,7 @@ class CartPendulumSystem:
     system = CartPendulumSystem(
       cart_mass = M,
       cart_damping = b,
+      cart_coulomb_friction = F_c,
       pend_mass = m,
       pend_len = L,
       pend_damp = c,
@@ -278,7 +284,7 @@ class CartPendulumSystem:
 
     # Return matrices along with the symbols used
     symbols_dict = {
-      'M': M, 'b': b, 'm': m, 'L': L, 'c': c, 'I': I,
+      'M': M, 'b': b, 'F_c': F_c, 'm': m, 'L': L, 'c': c, 'I': I,
       'm_G': m_G, 'r': r, 'g': g,
       'm_Kt': m_Kt, 'm_Ke': m_Ke, 'm_R': m_R, 'm_L': m_L
     }
@@ -295,6 +301,7 @@ class CartPendulumSystem:
     subs_dict = {
       symbols['M']: self.M,
       symbols['b']: self.b,
+      symbols['F_c']: self.cart_coulomb_F,
       symbols['m']: self.m,
       symbols['L']: self.L,
       symbols['c']: self.c,
