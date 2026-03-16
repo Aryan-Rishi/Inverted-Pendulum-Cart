@@ -23,12 +23,14 @@ def generate_pendulum_cpp():
     system = CartPendulumSystem(
         ts=-1,  # Continuous
         pend_damp=0.01,
+        pend_len=0.6,
+        cart_mass=1.497 - 0.055,
         cart_coulomb_friction=config.cart_coulomb_friction,
         position_sensor=MockSensor(noise=False),
         angle_sensor=MockSensor(noise=False),
         motor_current_limit=config.current_limit,
         motor_k_emf=[0.497, 0.497],
-        motor_k_torque=[0.258, 0.258],
+        motor_k_torque=[0.258, 0.2],
         motor_inductance=[5e-3, 5e-3],
         motor_resistance=[6.5, 6.5],
         wheel_radius=50e-3

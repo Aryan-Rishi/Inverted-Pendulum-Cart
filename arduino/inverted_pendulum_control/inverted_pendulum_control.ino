@@ -153,16 +153,20 @@ void setup() {
   // LQI K matrix (2x8): augmented state [x, x_dot, theta, theta_dot, i1, i2, ∫x, ∫theta]
 //   float tuned_k[16] = {-1.891013796680932,-21.083577172486294,-71.80381807465295,-18.163028541073533,0.019324475845620505,0.019247553223858713,-0.07071067811870388,0.0004571111127809052,
 // -1.8910137966809397,-21.083645904314874,-71.8038377123178,-18.16307659747426,0.019247553223858713,0.019324475845623874,-0.07071067811870384,0.0011347063514202957};
-  float tuned_k[15] = {-23.00638106518963,-93.83347837333218,-273.4102302800898,-69.08164637291812,0.019288890604082613,0.019211967982327206,-0.2738612787522479,-0.006372273384743907,
--23.0063810652022,-93.83235725182912,-273.4099092678205,-69.08086114083113,0.019211967982327206,0.019288890604093983,-0.2738612787523895,-0.017368746794132476}
+//   float tuned_k[16] = {-23.00638106518963,-93.83347837333218,-273.4102302800898,-69.08164637291812,0.019288890604082613,0.019211967982327206,-0.2738612787522479,-0.006372273384743907,
+// -23.0063810652022,-93.83235725182912,-273.4099092678205,-69.08086114083113,0.019211967982327206,0.019288890604093983,-0.2738612787523895,-0.017368746794132476};
+  float tuned_k[16] = {-3.563299235363483,-68.22400624429194,-200.40553397200006,-46.18448271857798,0.024091121724009065,0.018615622702563058,-0.17672559371354357,0.0001873092821674507,
+-2.7622475004450893,-52.88685284418396,-155.35312877501664,-35.80192483792075,0.018615622702563058,0.01450761036310684,-0.13699658581997684,0.00014266379995672723,};
   for (int i = 0; i < 16; i++)
     kf.K_lqi[i] = tuned_k[i];
 #else
   // LQR K matrix (2x6): state [x, x_dot, theta, theta_dot, i1, i2]
 //   float tuned_k[12] = {-0.7071067811867573,-20.336902392053226,-69.24565085483444,-17.442840289087876,0.01821091310320817,0.0181339904814462,
 // -0.707106781186763,-20.336902392053318,-69.2456508548347,-17.44284028908792,0.0181339904814462,0.018210913103208316,};
-  float tuned_k = {-0.7071067811927878,-80.92525203796936,-236.72360073166567,-59.801500202991164,0.01791100066634117,0.017834078044582324,
--0.7071067811928385,-80.9252520379719,-236.72360073167306,-59.80150020299335,0.017834078044582324,0.017911000666342523}
+//   float tuned_k[12] = {-0.7071067811927878,-80.92525203796936,-236.72360073166567,-59.801500202991164,0.01791100066634117,0.017834078044582324,
+// -0.7071067811928385,-80.9252520379719,-236.72360073167306,-59.80150020299335,0.017834078044582324,0.017911000666342523};
+  float tuned_k[12] = {-0.5000000000006438,-20.1962546845822,-70.95040081605968,-16.319241675028184,0.019294816497042542,0.019217893875280247,
+-0.5000000000006428,-20.196254684582414,-70.95040081606004,-16.31924167502828,0.019217893875280247,0.01929481649704224};
   for (int i = 0; i < 12; i++)
     kf.K_lqr[i] = tuned_k[i];
 #endif
@@ -182,7 +186,7 @@ void setup() {
 }
 
 void loop() {
-  parse_serial(); // CRITICAL: NEVER comment this out. If the RX buffer fills up, FreeRTOS will freeze the chip!
+  // parse_serial(); // CRITICAL: NEVER comment this out. If the RX buffer fills up, FreeRTOS will freeze the chip!
   check_button();
 
   if (!running) return;
@@ -192,7 +196,7 @@ void loop() {
     last_time = now;
 
     // 1) Read Sensors
-    z_meas[0] = (double)motor1Enc.getEncoderValue() * 5.3899874e-4; // X position (only front encoder)
+    z_meas[0] = (double)motor1Enc.getEncoderValue() * 0.000780171288; //5.3899874e-4; // X position (only front encoder)
     z_meas[1] = (double)pendulumEnc.getEncoderValue() / 1000.0 * 6.283185307; // Theta
 
     // 2) Kalman Filter
@@ -221,9 +225,13 @@ void loop() {
       u_new[1] = 0.0;
     }
 
+    const double control_gain = 1.2;
+    u_new[0] *= control_gain;
+    u_new[1] *= control_gain;
+
     // 4) Apply Control
     // Limit voltage
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 2; ++i) {
       if (u_new[i] > max_v)
         u_new[i] = max_v;
       if (u_new[i] < -max_v)
@@ -231,6 +239,24 @@ void loop() {
     }
 
     u_applied[0] = u_new[0]; u_applied[1] = u_new[1];
+  #ifdef USE_LQI
+    const double baseline = 3.0;
+    if (u_applied[0] > 0) u_applied[0] += baseline;
+    if (u_applied[0] < 0) u_applied[0] -= baseline;
+    
+    if (u_applied[1] > 0) u_applied[1] += baseline;
+    if (u_applied[1] < 0) u_applied[1] -= baseline;
+  #else
+    const double baseline = 5.0;
+    if (u_applied[0] > 0) u_applied[0] += baseline;
+    if (u_applied[0] < 0) u_applied[0] -= baseline;
+    
+    if (u_applied[1] > 0) u_applied[1] += baseline;
+    if (u_applied[1] < 0) u_applied[1] -= baseline;
+  #endif
+
+    u_applied[0] *= 0.5;
+    u_applied[1] *= 0.5;
 
     // HARDWARE POLARITY TOGGLE:
     // If the cart constantly runs away from the falling pendulum (positive feedback / always drifting one direction), 
@@ -253,18 +279,18 @@ void loop() {
     }
 
     // Live Serial Telemetry streaming back to the laptop
-    print_counter++;
-    if (print_counter >= 4) {
-      Serial.print("STATE ");
-      for (int i = 0; i < 6; i++) {
-        Serial.print(kf.x_est[i], 4);
-        Serial.print(F(" "));
-      }
-      Serial.print("U ");
-      Serial.print(u_applied[0], 2);
-      Serial.print(F(" "));
-      Serial.println(u_applied[1], 2);
-      print_counter = 0;
-    }
+    // print_counter++;
+    // if (print_counter >= 4) {
+    //   Serial.print("STATE ");
+    //   for (int i = 0; i < 6; i++) {
+    //     Serial.print(kf.x_est[i], 4);
+    //     Serial.print(F(" "));
+    //   }
+    //   Serial.print("U ");
+    //   Serial.print(u_applied[0], 2);
+    //   Serial.print(F(" "));
+    //   Serial.println(u_applied[1], 2);
+    //   print_counter = 0;
+    // }
   }
 }

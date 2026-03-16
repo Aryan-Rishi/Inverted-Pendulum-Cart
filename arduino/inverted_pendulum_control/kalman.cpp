@@ -15,6 +15,9 @@ KalmanFilter::KalmanFilter(double timestep) : timestep(timestep) {
     P_est[i * 6 + i] = 0.001;
     Q[i * 6 + i] = 0.01;
   }
+  
+  P_est[4 * 6 + 4] = 1; // Current est
+  P_est[5 * 6 + 5] = 1;
 
   // TUNED PROCESS NOISE (Q): Velocity channels are unmeasured. The physical 
   // Euler integration is an approximation. We heavily inflate process noise 
@@ -22,6 +25,7 @@ KalmanFilter::KalmanFilter(double timestep) : timestep(timestep) {
   // instead of blindly tru
 
   Q[3 * 6 + 3] = 100.0;  // theta_dot noise
+  Q[1 * 6 + 1] = 100.0;  // x_dot noise
 
   // TUNED MEASUREMENT NOISE (R): rotary encoders are exceptionally precise.
   R_noise[0] = 0.001;  // X variance     (R[0][0])

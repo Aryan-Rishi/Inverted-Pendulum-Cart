@@ -154,8 +154,8 @@ if __name__ == "__main__":
   else:
     raise Exception("Invalid controller specified")
 
-  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01,
-                              cart_coulomb_friction=config.cart_coulomb_friction,
+  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, pend_len=0.6,
+                              cart_mass=1.497 - 0.055, cart_coulomb_friction=config.cart_coulomb_friction,
                               position_sensor = MockSensor(noise=False, magnitude=0.02, resolution = 5.3899874e-4),
                               angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2.0*np.pi/(1000*4)),
                               motor_current_limit=config.current_limit,
@@ -187,7 +187,9 @@ if __name__ == "__main__":
   if args.controller == 'LQR':
     from system_controller.lqr_controller import calc_lqr
     lqr_Q = np.diag([4.0, 1.0, 1.0, 1.0, 1.0, 1.0])
-    controller.K = calc_lqr(*system.get_linearised_matrices_single_input(), Q=lqr_Q) # type: ignore
+    # controller.K = calc_lqr(*system.get_linearised_matrices_single_input(), Q=lqr_Q) # type: ignore
+    controller.K = np.array([[-5.1091632295717435,-83.43485038850116,-243.85401921965985,-61.60612911720564,0.018181170116937387,0.01810424749516778],
+                             [-5.109163229567495,-83.43503033895973,-243.85407056745274,-61.606255082525195,0.01810424749516778,0.018181170116924078]])
     print("Updated controller K-matrix to ", controller.K) # type: ignore
   elif args.controller == 'LQI':
     from system_controller.lqi_controller import calc_lqi
