@@ -169,6 +169,12 @@ void setup() {
 
   Serial.println("Pendulum Controller Ready. Press button or send any serial to start.");
   while (!Serial.available() && digitalRead(BUTTON_PIN) == HIGH);
+  
+  // ZERO THE ENCODERS: The unit is now physically upright and at the origin.
+  motor1Enc.setEncoderValue(0);
+  motor2Enc.setEncoderValue(0);
+  pendulumEnc.setEncoderValue(0);
+
   last_debounce_time = millis();
   running = true;
 }
