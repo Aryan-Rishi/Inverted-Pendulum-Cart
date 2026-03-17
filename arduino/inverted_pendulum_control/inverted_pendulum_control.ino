@@ -138,6 +138,7 @@ void setup() {
   mc.setMaxDeceleration(2, 0);
   mc.setMaxAcceleration(3, 0);
   mc.setMaxDeceleration(3, 0);
+  mc.setPwmMode(2, 1); // Sets both 2 and 3
 
   // Encoder Setup
   motor1Enc.setEncoderType(EncoderType::HAS_PULLUP);
@@ -152,8 +153,10 @@ void setup() {
 
 #ifdef USE_LQI
   // LQI K matrix (2x8): augmented state [x, x_dot, theta, theta_dot, i1, i2, ∫x, ∫theta]
-  float tuned_k[16] = {-4.674981566940008,-24.98711492127451,-91.3803848234566,-21.54745472108058,0.030038881329041946,0.02322628858703903,-0.5588553969498328,-0.0009443400515203352,
--3.624016760004771,-19.37014934407482,-70.83759612400806,-16.70361202151376,0.02322628858703903,0.01808176959446528,-0.4332212428997662,0.00186159233925938};
+//   float tuned_k[16] = {-4.302547803279529,-24.401498130735632,-84.73038702581268,-19.958148694975957,0.024379427788404517,0.02430250516666061,-0.499999999999108,-0.022198636387408082,
+// -4.302547803279255,-24.401869006243864,-84.73051065098026,-19.958366451909228,0.02430250516666061,0.02437942778840844,-0.4999999999990318,-0.018646059123418476}; // bw 2.5
+  float tuned_k[16] = {-4.310615050455774,-24.471994169931722,-86.85896098361714,-20.887544606451755,0.02841637523661393,0.028339452614834535,-0.5000000000001019,-0.02375272449098606,
+-4.310615050456504,-24.478068717777102,-86.86098608125326,-20.891189335159027,0.028339452614834535,0.02841637523660329,-0.500000000000099,0.035826668937522836};
   for (int i = 0; i < 16; i++)
     kf.K_lqi[i] = tuned_k[i];
 #else
@@ -199,7 +202,7 @@ void loop() {
     // 3) Control
     casadi_real u_new[2] = {0.0, 0.0};
 #ifdef USE_LQI
-    if(abs(u_applied[0]) < deadband_voltage || abs(u_applied[1]) < deadband_voltage) {
+    // if(abs(u_applied[0]) < deadband_voltage || abs(u_applied[1]) < deadband_voltage) {
       if (abs(kf.x_est[2]) < ANGLE_GATE_RAD)  // only correct position when pendulum is near vertical
         integral_states[0] += (kf.x_est[0] - target_position) * DT;
       integral_states[1] += kf.x_est[2] * DT;
@@ -207,7 +210,7 @@ void loop() {
       if (integral_states[0] < -INTEGRAL_LIMIT_X)     integral_states[0] = -INTEGRAL_LIMIT_X;
       if (integral_states[1] >  INTEGRAL_LIMIT_THETA) integral_states[1] =  INTEGRAL_LIMIT_THETA;
       if (integral_states[1] < -INTEGRAL_LIMIT_THETA) integral_states[1] = -INTEGRAL_LIMIT_THETA;
-    }
+    // }
     kf.calculate_lqi(target_position, integral_states, u_new);
 #else
     kf.calculate_lqr(target_position, u_new);
@@ -234,7 +237,7 @@ void loop() {
 
     u_applied[0] = u_new[0]; u_applied[1] = u_new[1];
   #ifdef USE_LQI
-    const double baseline = 3.0;
+    const double baseline = 2.5;
     if (u_applied[0] > 0) u_applied[0] += baseline;
     if (u_applied[0] < 0) u_applied[0] -= baseline;
     
@@ -248,9 +251,6 @@ void loop() {
     if (u_applied[1] > 0) u_applied[1] += baseline;
     if (u_applied[1] < 0) u_applied[1] -= baseline;
   #endif
-
-    u_applied[0] *= 0.5;
-    u_applied[1] *= 0.5;
 
     // HARDWARE POLARITY TOGGLE:
     // If the cart constantly runs away from the falling pendulum (positive feedback / always drifting one direction), 
