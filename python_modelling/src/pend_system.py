@@ -90,7 +90,7 @@ class CartPendulumSystem:
   | theta_dot |
   | i_1...n   |
   """
-  def dxdt(self, t, x : np.ndarray, V : float | np.ndarray = 0, T : float = 0, k=10):
+  def dxdt(self, t, x : np.ndarray, V : float | np.ndarray = 0, T : float = 0, k=100):
     is_sympy = isinstance(self.M, sp.Basic) or isinstance(x, sp.Matrix) or (isinstance(x, (list, np.ndarray)) and len(x) > 0 and isinstance(x[0], sp.Basic))
     is_casadi = isinstance(x[2], ca.SX) if not is_sympy else False
 
@@ -106,9 +106,15 @@ class CartPendulumSystem:
     det = (self.M+self.m)*(self.m*self.L**2 + self.I) - (self.m*self.L*cth)**2 # type: ignore
 
     # Handle motor forces
-    # Coulomb friction: smooth sign approximation valid for all backends (numpy/sympy/casadi)
-    # k=100 saturates tanh by ~0.03 m/s, closely approximating sign(x_dot) elsewhere
-    coulomb = self.cart_coulomb_F * tanh_func(k * x[1])  # type: ignore
+    # Coulomb friction:
+    # - Symbolic/CasADi (linearisation): zero, because static friction is indeterminate at the
+    #   upright equilibrium (x_dot=0) and must not appear as artificial damping in the A matrix.
+    # - Numeric simulation: tanh approximation with high k (~500) so the cart is effectively
+    #   stuck below the ~4.5 V threshold; residual creep velocity ≈ atanh(F_motor/F_c)/k < 0.3 mm/s.
+    if is_sympy or is_casadi:
+      coulomb = 0
+    else:
+      coulomb = self.cart_coulomb_F * tanh_func(k * x[1])  # type: ignore
     if is_sympy or is_casadi:
       if self.motor_count == 1:
         motor_force_contribution = self.m_G/self.r * x[4] * self.m_Kt # type: ignore

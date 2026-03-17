@@ -30,7 +30,15 @@ CONTROLLER_TYPE = Literal['LQR','LQI','PID','MPC','pole_placement']
 default_controller : CONTROLLER_TYPE = 'LQI'
 
 # LQI integration gate: when True, integrals only accumulate when |u| < motor_deadband_voltage
-lqi_integrate_below_deadband_only : bool = True
+lqi_integrate_below_deadband_only : bool = False
+# LQI angle gate: ∫x only accumulates when |theta| < this (rad). None = always integrate.
+# Decouples position correction from angle correction — allows higher ∫x weight without
+# limit cycling during pendulum transients. ~0.05 rad (3°) is a reasonable starting point.
+lqi_angle_gate_rad : float | None = 0.05
+# LQI integral anti-windup limits [∫x (m·s), ∫theta (rad·s)].
+# K_∫x × lqi_integral_limit[0] sets the max voltage contribution from the position integral.
+# Keep this small — the integral should provide a gentle nudge past friction, not dominate.
+lqi_integral_limit : list[float] = [0.2, 0.5]
 
 # Don't change these unless you really need to
 # for some reason

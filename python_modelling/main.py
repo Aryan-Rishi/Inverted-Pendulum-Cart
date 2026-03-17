@@ -155,7 +155,7 @@ if __name__ == "__main__":
     raise Exception("Invalid controller specified")
 
   system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, pend_len=0.6,
-                              cart_mass=1.497 - 0.055, cart_coulomb_friction=config.cart_coulomb_friction,
+                              cart_mass=1.497 - 0.055, cart_coulomb_friction=config.cart_coulomb_friction, cart_damping=1.5,
                               position_sensor = MockSensor(noise=False, magnitude=0.02, resolution = 5.3899874e-4),
                               angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2.0*np.pi/(1000*4)),
                               motor_current_limit=config.current_limit,
@@ -180,23 +180,25 @@ if __name__ == "__main__":
   # estimator = None
   if args.controller == 'LQI':
     controller = Controller(integrate_below_deadband_only=config.lqi_integrate_below_deadband_only, # type: ignore
-                            deadband_voltage=config.motor_deadband_voltage) # type: ignore
+                            deadband_voltage=config.motor_deadband_voltage, # type: ignore
+                            angle_gate_rad=config.lqi_angle_gate_rad, # type: ignore
+                            integral_limit=config.lqi_integral_limit) # type: ignore
   else:
     controller = Controller()
   
   if args.controller == 'LQR':
     from system_controller.lqr_controller import calc_lqr
-    lqr_Q = np.diag([4.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+    lqr_Q = np.diag([100.0, 0.5, 1.0, 1.0, 0.001, 0.001])
     # controller.K = calc_lqr(*system.get_linearised_matrices_single_input(), Q=lqr_Q) # type: ignore
     controller.K = np.array([[-5.1091632295717435,-83.43485038850116,-243.85401921965985,-61.60612911720564,0.018181170116937387,0.01810424749516778],
                              [-5.109163229567495,-83.43503033895973,-243.85407056745274,-61.606255082525195,0.01810424749516778,0.018181170116924078]])
     print("Updated controller K-matrix to ", controller.K) # type: ignore
   elif args.controller == 'LQI':
     from system_controller.lqi_controller import calc_lqi
-    # physical states: [x, x_dot, theta, theta_dot, i1..in]
+    # physical states: [x, x_dot, theta, theta_dot, i1..in, ∫x, ∫theta]
     # Integral weights (last 2): small = slow integrator, reduces limit cycling with deadband
     # High x penalisation improves mission C performance, could cause issues with mission A?
-    lqi_Q = np.diag([1000.0, 0.2, 0.5, 1.0, 0.001, 0.001, 0.15, 0.1])  # [∫x weight, ∫theta weight]
+    lqi_Q = np.diag([10.0, 10, 80.0, 40.0, 0.001, 0.001, 0.5, 0.05])
     controller.K = calc_lqi(*system.get_linearised_matrices_single_input(), Q=lqi_Q) # type: ignore
     print("Updated LQI controller K-matrix to ", controller.K) # type: ignore
 

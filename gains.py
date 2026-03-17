@@ -8,7 +8,7 @@ import numpy as np
 
 system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01,
                             pend_len=0.6,
-                            cart_coulomb_friction=config.cart_coulomb_friction - 2,
+                            cart_coulomb_friction=config.cart_coulomb_friction,
                             # cart_damping=0.15,
                             cart_mass=1.497 - 0.055,
                             position_sensor = MockSensor(noise=False, magnitude=0.02, resolution = 5.3899874e-4),
@@ -22,8 +22,7 @@ system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01,
                             )
 system.calculate_jacobian(config.sim_timestep, generate_c=False)
 
-# lqi_Q = np.diag([3.0, 0.2, 15.0, 10.0, 0.001, 0.001, 0.15, 0.1])  # [∫x weight, ∫theta weight]
-lqi_Q = np.diag([0.5, 0.1, 3.0, 1.0, 0.001, 0.001, 0.05, 0.05])  # [∫x weight, ∫theta weight]
+lqi_Q = np.diag([10.0, 0.5, 80.0, 40.0, 0.001, 0.001, 0.5, 0.05])  # matches main.py
 gains = calc_lqi(*system.get_linearised_matrices_single_input(), Q = lqi_Q)
 for g in gains:
   print(*g,sep=",",end=",\n")
