@@ -174,11 +174,15 @@ void loop() {
         // Efficient Telemetry (Only every 10 loops)
         print_counter++;
         if (print_counter >= 10) {
-            Serial.print("STATE ");
+            print_motoron_diagnostics();
+            Serial.print("STATE_F "); // Filtered
             Serial.print(x_filtered, 4); Serial.print(" ");
-            Serial.print(kf.x_est[1], 4); Serial.print(" "); // x_dot
+            Serial.print(kf.x_est[1], 4); Serial.print(" ");
             Serial.print(theta_filtered, 4); Serial.print(" ");
-            Serial.print(kf.x_est[3], 4); Serial.print(" "); // theta_dot
+            Serial.print(kf.x_est[3], 4); Serial.print(" ");
+            Serial.print("STATE_R "); // Raw
+            Serial.print(z_meas[0], 4); Serial.print(" ");
+            Serial.print(z_meas[1], 4); Serial.print(" ");
             Serial.print("U ");
             Serial.println(u_out, 2);
             print_counter = 0;
