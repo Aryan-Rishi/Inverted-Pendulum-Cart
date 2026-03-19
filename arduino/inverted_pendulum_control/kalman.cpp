@@ -24,12 +24,12 @@ KalmanFilter::KalmanFilter(double timestep) : timestep(timestep) {
   // to force the Kalman filter to derive velocities from the precise encoders 
   // instead of blindly tru
 
-  Q[3 * 6 + 3] = 100.0;  // theta_dot noise
-  Q[1 * 6 + 1] = 100.0;  // x_dot noise
+  Q[3 * 6 + 3] = 1.0;  // theta_dot noise
+  Q[1 * 6 + 1] = 1.0;  // x_dot noise
 
   // TUNED MEASUREMENT NOISE (R): rotary encoders are exceptionally precise.
-  R_noise[0] = 0.001;  // X variance     (R[0][0])
-  R_noise[3] = 0.001; // Theta variance (R[1][1])
+  R_noise[0] = 0.027;  // X variance     (R[0][0])
+  R_noise[3] = 0.027; // Theta variance (R[1][1])
 
   // Pre-allocate CasADi workspace buffers ONCE to prevent heap fragmentation
   casadi_int sz_arg, sz_res, sz_iw, sz_w;

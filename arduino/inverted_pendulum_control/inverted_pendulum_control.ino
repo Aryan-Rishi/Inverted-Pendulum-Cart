@@ -41,7 +41,7 @@ int print_counter = 0;
 // Integral states [∫x, ∫theta] with anti-windup limits matching simulation
 casadi_real integral_states[2] = {0.0, 0.0};
 const casadi_real INTEGRAL_LIMIT_X     = 4.0;  // m·s
-const casadi_real INTEGRAL_LIMIT_THETA = 0.5;  // rad·s
+const casadi_real INTEGRAL_LIMIT_THETA = 1.0;  // rad·s
 const casadi_real ANGLE_GATE_RAD       = 0.05; // ∫x only accumulates when |theta| < this
 #endif
 
@@ -83,25 +83,26 @@ void setup() {
   Wire.begin();
   Wire.setClock(400000); // Fast I2C (400kHz) to strictly prevent loop overrun
 
+  const uint16_t slew = 3200;
   // Motoron Setup
   mc1.reinitialize();
   mc1.disableCrc();
   mc1.clearResetFlag();
   mc1.clearMotorFaultUnconditional();
-  mc1.setMaxAcceleration(2, 0);
-  mc1.setMaxDeceleration(2, 0);
-  mc1.setMaxAcceleration(3, 0);
-  mc1.setMaxDeceleration(3, 0);
+  mc1.setMaxAcceleration(2, slew);
+  mc1.setMaxDeceleration(2, slew);
+  mc1.setMaxAcceleration(3, slew);
+  mc1.setMaxDeceleration(3, slew);
   mc1.setPwmMode(2, 1); // Sets both 2 and 3
   
   mc2.reinitialize();
   mc2.disableCrc();
   mc2.clearResetFlag();
   mc2.clearMotorFaultUnconditional();
-  mc2.setMaxAcceleration(2, 0);
-  mc2.setMaxDeceleration(2, 0);
-  mc2.setMaxAcceleration(3, 0);
-  mc2.setMaxDeceleration(3, 0);
+  mc2.setMaxAcceleration(2, slew);
+  mc2.setMaxDeceleration(2, slew);
+  mc2.setMaxAcceleration(3, slew);
+  mc2.setMaxDeceleration(3, slew);
   mc2.setPwmMode(2, 1); // Sets both 2 and 3
 
   // Encoder Setup
@@ -119,14 +120,14 @@ void setup() {
   // LQI K matrix (2x8): augmented state [x, x_dot, theta, theta_dot, i1, i2, ∫x, ∫theta]
 //   float tuned_k[16] = {-4.293108124192366,-23.450748534014867*0.5,-98.4559016776542*20,-37.996435783104275,0.008818357878338052,0.008664515365671947,-0.5000000000002721*25,-0.00800792703270478*10,
 // -4.293108124187244,-23.449567003789078*0.5,-98.45574443827701*20,-37.99469329008723,0.008664515365671947,0.008818357878340082,-0.4999999999997075*25,-0.0036135211794653234*10};
-  float tuned_k[16] = {-4.293108124192366,-23.450748534014867*0.5,-98.4559016776542*20,-37.996435783104275,0.008818357878338052,0.008664515365671947,-0.5000000000002721*10,-0.00800792703270478*15,
--4.293108124187244,-23.449567003789078*0.5,-98.45574443827701*20,-37.99469329008723,0.008664515365671947,0.008818357878340082,-0.4999999999997075*10,-0.0036135211794653234*15};
+  float tuned_k[16] = {-4.293108124192366*5,-23.450748534014867*0.5,-98.4559016776542*15,-37.996435783104275*5,0.008818357878338052,0.008664515365671947,-0.5000000000002721*10,-0.00800792703270478*30,
+-4.293108124187244*5,-23.449567003789078*0.5,-98.45574443827701*15,-37.99469329008723*5,0.008664515365671947,0.008818357878340082,-0.4999999999997075*10,-0.0036135211794653234*30};
   for (int i = 0; i < 16; i++)
     kf.K_lqi[i] = tuned_k[i];
 #else
   // LQR K matrix (2x6): state [x, x_dot, theta, theta_dot, i1, i2]
-  float tuned_k[12] = {-0.5000000000007356,-20.45438437904259*0.5,-85.35007145501126*15,-32.77126854841501,0.007959677002937612,0.006421579425116184,
--0.5000000000007547,-20.454384379042114*0.5,-85.35007145500903*15,-32.771268548414135,0.006421579425116184,0.007959677002938224};
+  float tuned_k[12] = {-17.6725, -34.1667, -125.1185, -27.6531, 0.1088, 0.0250,
+                       -13.6998, -26.5120, -96.9921, -21.4367, 0.0250, 0.0958};
   for (int i = 0; i < 12; i++)
     kf.K_lqr[i] = tuned_k[i];
 #endif
@@ -165,7 +166,7 @@ void loop() {
     last_time = now;
 
     // 1) Read Sensors
-    z_meas[0] = (double)motor1Enc.getEncoderValue() * 0.000780171288; //5.3899874e-4; // X position (only front encoder)
+    z_meas[0] = (double)motor1Enc.getEncoderValue() * 5.3899874e-4; //0.000780171288; // X position (only front encoder)
     z_meas[1] = (double)pendulumEnc.getEncoderValue() / 1000.0 * 6.283185307; // Theta
 
     // 2) Kalman Filter
@@ -201,14 +202,14 @@ void loop() {
 
     u_applied[0] = u_new[0]; u_applied[1] = u_new[1];
   #ifdef USE_LQI
-    const double baseline = 3.0;
+    const double baseline = 0.0;
     if (u_applied[0] > 0) u_applied[0] += baseline;
     if (u_applied[0] < 0) u_applied[0] -= baseline;
     
     if (u_applied[1] > 0) u_applied[1] += baseline;
     if (u_applied[1] < 0) u_applied[1] -= baseline;
   #else
-    const double baseline = 0;
+    const double baseline = 2.5;
     if (u_applied[0] > 0) u_applied[0] += baseline;
     if (u_applied[0] < 0) u_applied[0] -= baseline;
     
