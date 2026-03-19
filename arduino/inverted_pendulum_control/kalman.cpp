@@ -29,7 +29,7 @@ KalmanFilter::KalmanFilter(double timestep) : timestep(timestep) {
 
   // TUNED MEASUREMENT NOISE (R): rotary encoders are exceptionally precise.
   R_noise[0] = 0.001;  // X variance     (R[0][0])
-  R_noise[3] = 0.0001; // Theta variance (R[1][1])
+  R_noise[3] = 0.001; // Theta variance (R[1][1])
 
   // Pre-allocate CasADi workspace buffers ONCE to prevent heap fragmentation
   casadi_int sz_arg, sz_res, sz_iw, sz_w;

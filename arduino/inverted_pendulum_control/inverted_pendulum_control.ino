@@ -4,7 +4,8 @@
 #include <Wire.h>
 
 // Hardware Settings
-MotoronI2C mc;
+MotoronI2C mc1(16);
+MotoronI2C mc2(17);
 RotaryEncoder motor1Enc(D3, D2);
 RotaryEncoder motor2Enc(D4, D5);
 // #define CURRENT_SENS_PIN_1 A2
@@ -30,7 +31,7 @@ const unsigned long DEBOUNCE_MS = 50;
 #define USE_LQI
 
 // Control Settings
-const double DT = 0.002; // 2ms loop (500Hz)
+const double DT = 0.0016; // 2ms loop (625Hz - average step is 15xx micros)
 KalmanFilter kf(DT);
 unsigned long last_time = 0;
 double target_position = 0.0;
@@ -54,7 +55,8 @@ const float deadband_voltage = 4.5; // Minimum voltage which activates the motor
 
 void stop_running() {
   running = false;
-  mc.coastNow();
+  mc1.coastNow();
+  mc2.coastNow();
   u_applied[0] = 0.0; u_applied[1] = 0.0;
 #ifdef USE_LQI
   integral_states[0] = 0.0; integral_states[1] = 0.0;
@@ -76,69 +78,31 @@ void check_button() {
   last_button_state = reading;
 }
 
-void parse_serial() {
-  while (Serial.available() > 0) {
-    char c = Serial.read();
-    if (c == '\n' || c == '\r') {
-      if (serialBuffer.length() == 0)
-        continue;
-      String cmd = serialBuffer;
-      serialBuffer = "";
-      cmd.trim();
-
-      if (cmd == "TUNE ON") {
-        tuning_mode = true;
-        Serial.println("Entering Tuning Mode. Motors Disabled.");
-      } else if (cmd == "TUNE OFF") {
-        tuning_mode = false;
-        Serial.println("Exiting Tuning Mode. Balancing Active.");
-      } else if (cmd.startsWith("MISSION ")) {
-        char type = cmd.charAt(8);
-        if (type == 'A' || type == 'B')
-          target_position = 0.0;
-        else if (type == 'C')
-          target_position = 2.0;
-        Serial.print("Executing Mission: ");
-        Serial.println(type);
-      } else if (cmd.startsWith("K ")) {
-        int idx = 2;
-        for (int i = 0; i < 12; i++) {
-          if (idx >= cmd.length())
-            break;
-          int next_space = cmd.indexOf(' ', idx);
-          if (next_space == -1)
-            next_space = cmd.length();
-          float val = cmd.substring(idx, next_space).toFloat();
-          kf.K_lqr[i] = val;
-          idx = next_space + 1;
-        }
-        Serial.println("Updated LQR K Matrix via Serial.");
-      } else if (cmd.startsWith("TARGET ")) {
-        target_position = cmd.substring(7).toFloat();
-        Serial.print("Target set to: ");
-        Serial.println(target_position);
-      }
-    } else {
-      serialBuffer += c;
-    }
-  }
-}
-
 void setup() {
   Serial.begin(115200);
   Wire.begin();
   Wire.setClock(400000); // Fast I2C (400kHz) to strictly prevent loop overrun
 
   // Motoron Setup
-  mc.reinitialize();
-  mc.disableCrc();
-  mc.clearResetFlag();
-  mc.clearMotorFaultUnconditional();
-  mc.setMaxAcceleration(2, 0);
-  mc.setMaxDeceleration(2, 0);
-  mc.setMaxAcceleration(3, 0);
-  mc.setMaxDeceleration(3, 0);
-  mc.setPwmMode(2, 1); // Sets both 2 and 3
+  mc1.reinitialize();
+  mc1.disableCrc();
+  mc1.clearResetFlag();
+  mc1.clearMotorFaultUnconditional();
+  mc1.setMaxAcceleration(2, 0);
+  mc1.setMaxDeceleration(2, 0);
+  mc1.setMaxAcceleration(3, 0);
+  mc1.setMaxDeceleration(3, 0);
+  mc1.setPwmMode(2, 1); // Sets both 2 and 3
+  
+  mc2.reinitialize();
+  mc2.disableCrc();
+  mc2.clearResetFlag();
+  mc2.clearMotorFaultUnconditional();
+  mc2.setMaxAcceleration(2, 0);
+  mc2.setMaxDeceleration(2, 0);
+  mc2.setMaxAcceleration(3, 0);
+  mc2.setMaxDeceleration(3, 0);
+  mc2.setPwmMode(2, 1); // Sets both 2 and 3
 
   // Encoder Setup
   motor1Enc.setEncoderType(EncoderType::HAS_PULLUP);
@@ -153,36 +117,35 @@ void setup() {
 
 #ifdef USE_LQI
   // LQI K matrix (2x8): augmented state [x, x_dot, theta, theta_dot, i1, i2, ∫x, ∫theta]
-//   float tuned_k[16] = {-4.302547803279529,-24.401498130735632,-84.73038702581268,-19.958148694975957,0.024379427788404517,0.02430250516666061,-0.499999999999108,-0.022198636387408082,
-// -4.302547803279255,-24.401869006243864,-84.73051065098026,-19.958366451909228,0.02430250516666061,0.02437942778840844,-0.4999999999990318,-0.018646059123418476}; // bw 2.5
-  float tuned_k[16] = {-4.310615050455774,-24.471994169931722,-86.85896098361714,-20.887544606451755,0.02841637523661393,0.028339452614834535,-0.5000000000001019,-0.02375272449098606,
--4.310615050456504,-24.478068717777102,-86.86098608125326,-20.891189335159027,0.028339452614834535,0.02841637523660329,-0.500000000000099,0.035826668937522836};
+//   float tuned_k[16] = {-4.293108124192366,-23.450748534014867*0.5,-98.4559016776542*20,-37.996435783104275,0.008818357878338052,0.008664515365671947,-0.5000000000002721*25,-0.00800792703270478*10,
+// -4.293108124187244,-23.449567003789078*0.5,-98.45574443827701*20,-37.99469329008723,0.008664515365671947,0.008818357878340082,-0.4999999999997075*25,-0.0036135211794653234*10};
+  float tuned_k[16] = {-4.293108124192366,-23.450748534014867*0.5,-98.4559016776542*20,-37.996435783104275*0.5,0.008818357878338052,0.008664515365671947,-0.5000000000002721*10,-0.00800792703270478*15,
+-4.293108124187244,-23.449567003789078*0.5,-98.45574443827701*20,-37.99469329008723,0.008664515365671947,0.008818357878340082,-0.4999999999997075*10,-0.0036135211794653234*15};
   for (int i = 0; i < 16; i++)
     kf.K_lqi[i] = tuned_k[i];
 #else
   // LQR K matrix (2x6): state [x, x_dot, theta, theta_dot, i1, i2]
-  float tuned_k[12] = {-0.5588553753322225,-22.404039404047094,-81.30204252496804,-18.689644545984827,0.024767809856133697,0.0186032246064824,
--0.4332212707823666,-17.36773781601529,-63.02484633387737,-14.48809821298872,0.0186032246064824,0.015190010260449017};
+  float tuned_k[12] = {-0.5000000000007356,-20.45438437904259*0.5,-85.35007145501126*15,-32.77126854841501,0.007959677002937612,0.006421579425116184,
+-0.5000000000007547,-20.454384379042114*0.5,-85.35007145500903*15,-32.771268548414135,0.006421579425116184,0.007959677002938224};
   for (int i = 0; i < 12; i++)
     kf.K_lqr[i] = tuned_k[i];
 #endif
 
   pinMode(BUTTON_PIN, INPUT_PULLUP);
 
-  Serial.println("Pendulum Controller Ready. Press button or send any serial to start.");
-  while (!Serial.available() && digitalRead(BUTTON_PIN) == HIGH);
-  
   // ZERO THE ENCODERS: The unit is now physically upright and at the origin.
   motor1Enc.setEncoderValue(0);
   motor2Enc.setEncoderValue(0);
   pendulumEnc.setEncoderValue(0);
+
+  Serial.println("Pendulum Controller Ready. Press button or send any serial to start.");
+  while (!Serial.available() && digitalRead(BUTTON_PIN) == HIGH);
 
   last_debounce_time = millis();
   running = true;
 }
 
 void loop() {
-  // parse_serial(); // CRITICAL: NEVER comment this out. If the RX buffer fills up, FreeRTOS will freeze the chip!
   check_button();
 
   if (!running) return;
@@ -226,31 +189,31 @@ void loop() {
     u_new[0] *= control_gain;
     u_new[1] *= control_gain;
 
-    // 4) Apply Control
-    // Limit voltage
-    for (int i = 0; i < 2; ++i) {
-      if (u_new[i] > max_v)
-        u_new[i] = max_v;
-      if (u_new[i] < -max_v)
-        u_new[i] = -max_v;
-    }
-
     u_applied[0] = u_new[0]; u_applied[1] = u_new[1];
   #ifdef USE_LQI
-    const double baseline = 2.5;
+    const double baseline = 0.0;
     if (u_applied[0] > 0) u_applied[0] += baseline;
     if (u_applied[0] < 0) u_applied[0] -= baseline;
     
     if (u_applied[1] > 0) u_applied[1] += baseline;
     if (u_applied[1] < 0) u_applied[1] -= baseline;
   #else
-    const double baseline = 5.0;
+    const double baseline = 0;
     if (u_applied[0] > 0) u_applied[0] += baseline;
     if (u_applied[0] < 0) u_applied[0] -= baseline;
     
     if (u_applied[1] > 0) u_applied[1] += baseline;
     if (u_applied[1] < 0) u_applied[1] -= baseline;
   #endif
+  
+    // 4) Apply Control
+    // Limit voltage
+    for (int i = 0; i < 2; ++i) {
+      if (u_applied[i] > max_v)
+        u_applied[i] = max_v;
+      if (u_applied[i] < -max_v)
+        u_applied[i] = -max_v;
+    }
 
     // HARDWARE POLARITY TOGGLE:
     // If the cart constantly runs away from the falling pendulum (positive feedback / always drifting one direction), 
@@ -262,8 +225,8 @@ void loop() {
     int16_t speed2 = (int16_t)((u_applied[0] / max_v) * 800.0 * motor_direction_multiplier);
     int16_t speed3 = (int16_t)((u_applied[1] / max_v) * 800.0 * motor_direction_multiplier);
     
-    mc.setSpeed(2, speed2);
-    mc.setSpeed(3, speed3); // Drive the two physical wheels on the cart
+    mc1.setAllSpeeds(0, speed2, speed3);
+    mc2.setAllSpeeds(0, speed2, speed3);
 
     // Overrun detection
     unsigned long elapsed = micros() - last_time;
@@ -283,7 +246,9 @@ void loop() {
     //   Serial.print("U ");
     //   Serial.print(u_applied[0], 2);
     //   Serial.print(F(" "));
-    //   Serial.println(u_applied[1], 2);
+    //   Serial.print(u_applied[1], 2);
+    //   Serial.print(F(" "));
+    //   Serial.println(pendulumEnc.getEncoderValue());
     //   print_counter = 0;
     // }
   }
