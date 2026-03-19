@@ -119,7 +119,7 @@ void setup() {
   // LQI K matrix (2x8): augmented state [x, x_dot, theta, theta_dot, i1, i2, ∫x, ∫theta]
 //   float tuned_k[16] = {-4.293108124192366,-23.450748534014867*0.5,-98.4559016776542*20,-37.996435783104275,0.008818357878338052,0.008664515365671947,-0.5000000000002721*25,-0.00800792703270478*10,
 // -4.293108124187244,-23.449567003789078*0.5,-98.45574443827701*20,-37.99469329008723,0.008664515365671947,0.008818357878340082,-0.4999999999997075*25,-0.0036135211794653234*10};
-  float tuned_k[16] = {-4.293108124192366,-23.450748534014867*0.5,-98.4559016776542*20,-37.996435783104275*0.5,0.008818357878338052,0.008664515365671947,-0.5000000000002721*10,-0.00800792703270478*15,
+  float tuned_k[16] = {-4.293108124192366,-23.450748534014867*0.5,-98.4559016776542*20,-37.996435783104275,0.008818357878338052,0.008664515365671947,-0.5000000000002721*10,-0.00800792703270478*15,
 -4.293108124187244,-23.449567003789078*0.5,-98.45574443827701*20,-37.99469329008723,0.008664515365671947,0.008818357878340082,-0.4999999999997075*10,-0.0036135211794653234*15};
   for (int i = 0; i < 16; i++)
     kf.K_lqi[i] = tuned_k[i];
@@ -140,6 +140,16 @@ void setup() {
 
   Serial.println("Pendulum Controller Ready. Press button or send any serial to start.");
   while (!Serial.available() && digitalRead(BUTTON_PIN) == HIGH);
+  
+    // 1) Read Sensors
+    // z_meas[0] = (double)motor1Enc.getEncoderValue() * 0.000780171288; //5.3899874e-4; // X position (only front encoder)
+    // z_meas[1] = (double)pendulumEnc.getEncoderValue() / 1000.0 * 6.283185307; // Theta
+
+    // // 2) Kalman Filter
+    // kf.predict(u_applied); // Uses last u
+    // kf.update(z_meas);
+
+    // delay(DT*1e3);
 
   last_debounce_time = millis();
   running = true;
@@ -191,7 +201,7 @@ void loop() {
 
     u_applied[0] = u_new[0]; u_applied[1] = u_new[1];
   #ifdef USE_LQI
-    const double baseline = 0.0;
+    const double baseline = 3.0;
     if (u_applied[0] > 0) u_applied[0] += baseline;
     if (u_applied[0] < 0) u_applied[0] -= baseline;
     
