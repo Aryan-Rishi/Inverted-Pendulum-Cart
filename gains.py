@@ -9,15 +9,15 @@ import numpy as np
 system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01,
                             pend_len=0.6,
                             cart_coulomb_friction=config.cart_coulomb_friction,
-                            # cart_damping=0.15,
-                            cart_mass=1.497 - 0.055,
+                            cart_damping=1.5,
+                            cart_mass=1.773 - 0.055,
                             position_sensor = MockSensor(noise=False, magnitude=0.02, resolution = 5.3899874e-4),
                             angle_sensor = MockSensor(noise = False, magnitude=0.001, resolution = 2.0*np.pi/(1000*4)),
                             motor_current_limit=config.current_limit,
                             motor_k_emf=[0.497, 0.497],
-                            motor_k_torque=[0.258, 0.2],
-                            motor_inductance=[5e-3, 5e-3],
-                            motor_resistance=[6.5, 6.5],
+                            motor_k_torque=[0.258 * 2, 0.258 * 2],
+                            motor_inductance=[5e-3 / 2, 5e-3 / 2],
+                            motor_resistance=[6.5 / 2, 6.5 / 2],
                             wheel_radius=50e-3
                             )
 system.calculate_jacobian(config.sim_timestep, generate_c=False)
