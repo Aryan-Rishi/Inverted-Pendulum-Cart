@@ -1,9 +1,11 @@
-// Test harness for EKF + LQR implementations.
+// Test harness for EKF + LQR + SimpleEstimator implementations.
 // Compile: g++ -std=c++17 -I. test_ekf_lqr.cpp kalman.cpp pendulum_ekf_lqr.cpp -o test_ekf_lqr -lm
 
 #include <stdio.h>
 #include <math.h>
+#include <stdlib.h>
 #include "kalman.h"
+#include "simple_estimator.h"
 
 // Same gains as inverted_pendulum_control.ino
 static const float TUNED_K_LQR[12] = {
@@ -268,6 +270,105 @@ static int test_lqi_closed_loop_simulation() {
 }
 
 // -----------------------------------------------------------------------
+// Test 9: SimpleEstimator differentiator converges to correct velocity
+// -----------------------------------------------------------------------
+static int test_simple_estimator_ramp() {
+    printf("\n=== Test 9: SimpleEstimator velocity from constant-rate ramp ===\n");
+    SimpleEstimator est;
+    const double DT = 0.001; // 1ms timestep
+    const double RAMP_SLOPE = 0.5; // 0.5 m/s constant velocity
+
+    // Feed 200 ramp samples: x = slope * t, theta = 0
+    for (int i = 0; i < 200; i++) {
+        double t = i * DT;
+        casadi_real z[2] = {RAMP_SLOPE * t, 0.0};
+        est.update(z, DT);
+    }
+
+    print_state("after ramp", est.x_est);
+
+    // x_dot should have converged close to 0.5 m/s
+    double x_dot_error = fabs(est.x_est[1] - RAMP_SLOPE);
+    printf("  x_dot = %.4f (expected %.4f, error = %.6f)\n", est.x_est[1], RAMP_SLOPE, x_dot_error);
+    if (x_dot_error > 0.01) {
+        printf("  FAIL: x_dot did not converge to ramp slope\n");
+        return 1;
+    }
+
+    // theta_dot should be ~0 (theta is constant 0)
+    if (fabs(est.x_est[3]) > 0.01) {
+        printf("  FAIL: theta_dot = %.6f (expected ~0)\n", est.x_est[3]);
+        return 1;
+    }
+
+    // Motor currents should be 0
+    if (fabs(est.x_est[4]) > 1e-12 || fabs(est.x_est[5]) > 1e-12) {
+        printf("  FAIL: motor currents should be 0\n");
+        return 1;
+    }
+
+    printf("  PASS\n");
+    return 0;
+}
+
+// -----------------------------------------------------------------------
+// Test 10: SimpleEstimator EMA smooths noisy velocity
+// -----------------------------------------------------------------------
+static int test_simple_estimator_noise_smoothing() {
+    printf("\n=== Test 10: EMA filter smooths noisy position readings ===\n");
+    SimpleEstimator est;
+    const double DT = 0.001;
+    const double TRUE_VEL = 1.0; // 1 m/s true velocity
+    const double NOISE_AMP = 0.001; // ±1mm noise on position
+
+    srand(42); // Deterministic seed
+
+    // Collect raw derivative variance vs filtered variance
+    double sum_raw_sq = 0, sum_raw = 0;
+    double sum_filt_sq = 0, sum_filt = 0;
+    int n_samples = 0;
+
+    double prev_x = 0.0;
+
+    for (int i = 0; i < 500; i++) {
+        double t = i * DT;
+        double noise = NOISE_AMP * (2.0 * ((double)rand() / RAND_MAX) - 1.0);
+        double x_noisy = TRUE_VEL * t + noise;
+
+        casadi_real z[2] = {x_noisy, 0.0};
+        est.update(z, DT);
+
+        if (i > 10) { // skip transient
+            // Raw derivative (what we'd get without filtering)
+            double raw_vel = (x_noisy - prev_x) / DT;
+            double raw_err = raw_vel - TRUE_VEL;
+            sum_raw_sq += raw_err * raw_err;
+            sum_raw += raw_err;
+
+            double filt_err = est.x_est[1] - TRUE_VEL;
+            sum_filt_sq += filt_err * filt_err;
+            sum_filt += filt_err;
+            n_samples++;
+        }
+        prev_x = x_noisy;
+    }
+
+    double raw_var  = sum_raw_sq / n_samples - (sum_raw / n_samples) * (sum_raw / n_samples);
+    double filt_var = sum_filt_sq / n_samples - (sum_filt / n_samples) * (sum_filt / n_samples);
+
+    printf("  Raw derivative variance:      %.6f\n", raw_var);
+    printf("  EMA-filtered velocity variance: %.6f\n", filt_var);
+    printf("  Variance reduction ratio:      %.2fx\n", raw_var / filt_var);
+
+    if (filt_var >= raw_var) {
+        printf("  FAIL: EMA filter did not reduce velocity noise variance\n");
+        return 1;
+    }
+    printf("  PASS\n");
+    return 0;
+}
+
+// -----------------------------------------------------------------------
 int main() {
     int failures = 0;
     failures += test_predict_from_rest();
@@ -278,6 +379,8 @@ int main() {
     failures += test_lqi_nonzero();
     failures += test_lqi_at_equilibrium();
     failures += test_lqi_closed_loop_simulation();
+    failures += test_simple_estimator_ramp();
+    failures += test_simple_estimator_noise_smoothing();
 
     printf("\n=== %s (%d failure(s)) ===\n", failures == 0 ? "ALL PASS" : "SOME FAILED", failures);
     return failures;
