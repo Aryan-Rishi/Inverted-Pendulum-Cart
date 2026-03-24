@@ -10,7 +10,7 @@
 //  α closer to 0.0 = more smoothing (slower response, less noise)
 // ============================================================
 #define ALPHA_X_DOT     0.8   // EMA alpha for cart velocity
-#define ALPHA_THETA_DOT 0.8   // EMA alpha for pendulum angular velocity
+#define ALPHA_THETA_DOT 0.8  // EMA alpha for pendulum angular velocity
 
 /**
  * SimpleEstimator — EKF bypass for raw sensor + EMA-filtered differentiation.
