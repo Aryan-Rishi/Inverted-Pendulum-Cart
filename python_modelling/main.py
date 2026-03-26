@@ -45,8 +45,9 @@ last_impulse = 0
 def clamp(n, smallest, largest):
   return max(smallest, min(n, largest))
 
-def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | BasicObserver | None, render : list[Line2D | FancyArrow | Circle], 
-                        disturbance_model : PendulumDisturbanceModel | None, target_postion : float):
+def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Observer | BasicObserver | None, render : list[Line2D | FancyArrow | Circle],
+                        disturbance_model : PendulumDisturbanceModel | None, target_postion : float,
+                        plot_lines : dict | None = None):
   global current_sim_time, control_history, time_history, last_impulse
       
   n_controller_steps = int(config.render_timestep / config.sim_timestep)
@@ -114,7 +115,24 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
     time_history.append(current_sim_time)
     current_sim_time += config.sim_timestep
 
-  return system.render(render) if render else []
+  artists = system.render(render) if render else []
+
+  # Update evolving plots
+  if plot_lines is not None:
+    t = time_history
+    plot_lines['x_est'].set_data(t, [s[0] for s in state_history])
+    plot_lines['x_true'].set_data(t, [s[0] for s in true_state_history])
+    plot_lines['theta_est'].set_data(t, [s[2] for s in state_history])
+    plot_lines['theta_true'].set_data(t, [s[2] for s in true_state_history])
+    if hasattr(control_history[0], "__iter__"):
+      plot_lines['control'].set_data(t, [c[0] for c in control_history])
+    else:
+      plot_lines['control'].set_data(t, control_history)
+    artists.extend([plot_lines['x_est'], plot_lines['x_true'],
+                    plot_lines['theta_est'], plot_lines['theta_true'],
+                    plot_lines['control']])
+
+  return artists
 
 
 if __name__ == "__main__":
@@ -205,18 +223,52 @@ if __name__ == "__main__":
     from system_controller.pole_placement_controller import calc_pole_placement
     controller.K = calc_pole_placement(*system.get_linearised_matrices_single_input()) # type: ignore
 
-  fig, ax = plt.subplots(1,1, figsize=(16 + 8*abs(mission.target_position),8))
-  ax.set_aspect("equal")
-  ax.set_xlim(-1.5,mission.target_position + 1.5); ax.set_ylim(-0.09,1)
-  ax.set_title(f"{Controller.__name__}")
+  fig = plt.figure(figsize=(16 + 8*abs(mission.target_position), 14))
+  gs = fig.add_gridspec(2, 3, height_ratios=[3, 2], hspace=0.35, wspace=0.3)
 
+  # Simulation axes (top row, spanning all columns)
+  ax_sim = fig.add_subplot(gs[0, :])
+  ax_sim.set_aspect("equal")
+  ax_sim.set_xlim(-1.5, mission.target_position + 1.5); ax_sim.set_ylim(-0.09, 1)
+  ax_sim.set_title(f"{Controller.__name__}")
+
+  # Evolving plot axes (bottom row)
+  ax_x = fig.add_subplot(gs[1, 0])
+  ax_x.set_xlim(0, config.sim_time); ax_x.set_ylim(-1, 1)
+  ax_x.set_xlabel("Time (s)"); ax_x.set_ylabel("Position (m)")
+  ax_x.set_title("Cart Position"); ax_x.grid(True)
+
+  ax_theta = fig.add_subplot(gs[1, 1])
+  ax_theta.set_xlim(0, config.sim_time); ax_theta.set_ylim(-0.5, 0.5)
+  ax_theta.set_xlabel("Time (s)"); ax_theta.set_ylabel("Angle (rad)")
+  ax_theta.set_title("Pendulum Angle"); ax_theta.grid(True)
+
+  ax_ctrl = fig.add_subplot(gs[1, 2])
+  ax_ctrl.set_xlim(0, config.sim_time); ax_ctrl.set_ylim(-config.voltage_limit - 1, config.voltage_limit + 1)
+  ax_ctrl.set_xlabel("Time (s)"); ax_ctrl.set_ylabel("Voltage (V)")
+  ax_ctrl.set_title("Control Signal"); ax_ctrl.grid(True)
+
+  # Create plot line objects
+  plot_lines = {}
+  plot_lines['x_est'], = ax_x.plot([], [], 'b-', label='x (est)', linewidth=0.8)
+  plot_lines['x_true'], = ax_x.plot([], [], 'r--', label='x (true)', linewidth=0.8)
+  ax_x.legend(loc='upper right', fontsize=7)
+
+  plot_lines['theta_est'], = ax_theta.plot([], [], 'b-', label='θ (est)', linewidth=0.8)
+  plot_lines['theta_true'], = ax_theta.plot([], [], 'r--', label='θ (true)', linewidth=0.8)
+  ax_theta.legend(loc='upper right', fontsize=7)
+
+  plot_lines['control'], = ax_ctrl.plot([], [], 'g-', linewidth=0.8)
+
+  # Initialise render on the simulation axes
+  plt.sca(ax_sim)
   render = system.render() # Initialise render object
-  disturbance_model = PendulumDisturbanceModel(config.input_disturbance_torque, config.input_disturbance_force, 
-                                               real_time=mission.disturbances is None, 
+  disturbance_model = PendulumDisturbanceModel(config.input_disturbance_torque, config.input_disturbance_force,
+                                               real_time=mission.disturbances is None,
                                                disturbances=mission.disturbances)
 
   frames = int(config.sim_time/config.render_timestep)
-  animation = anim.FuncAnimation(fig, lambda x : step_sys_and_render(system, controller, estimator, render, disturbance_model, mission.target_position), 
+  animation = anim.FuncAnimation(fig, lambda x : step_sys_and_render(system, controller, estimator, render, disturbance_model, mission.target_position, plot_lines),
                                  interval = config.render_timestep*1000, frames=frames, repeat=False, blit=True)
   
   # Determine controller name for file saving
