@@ -1,3 +1,5 @@
+import numpy as np
+
 class PIDController:
     def __init__(self):
         # PID Gains - Gemini will tune these
@@ -30,4 +32,4 @@ class PIDController:
         u = (self.kp * error) + (self.ki * self.integral_error) + (self.kd * derivative)
         
         self.previous_error = error
-        return float(u)
+        return np.array([float(u)]*2)

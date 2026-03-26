@@ -150,8 +150,8 @@ void setup() {
   //   4.293108124187244*3,  23.449567003789078*0.35,  -98.45574443827701*7.5*0.9, -37.99469329008723*6.5*0.9,   0.008664515365671947*0,  0.008818357878340082*0,  0.4999999999997075*0,  -0.0036135211794653234*20
   // };
   float tuned_k[16] = {
-    4.293108124192366*3,  23.450748534014867*0.35,  -98.4559016776542*7.5*0.9,  -37.996435783104275*6.5*0.9,  0.008818357878338052*0,  0.008664515365671947*0,  0.5000000000002721*0,  -0.00800792703270478*20,
-    4.293108124187244*3,  23.449567003789078*0.35,  -98.45574443827701*7.5*0.9, -37.99469329008723*6.5*0.9,   0.008664515365671947*0,  0.008818357878340082*0,  0.4999999999997075*0,  -0.0036135211794653234*20
+    4.293108124192366*3,  23.450748534014867*0.35,  -98.4559016776542*7.5*0.9,  -37.996435783104275*6.5*0.9*0,  0.008818357878338052*0,  0.008664515365671947*0,  0.5000000000002721*0,  -0.00800792703270478*20,
+    4.293108124187244*3,  23.449567003789078*0.35,  -98.45574443827701*7.5*0.9, -37.99469329008723*6.5*0.9*0,   0.008664515365671947*0,  0.008818357878340082*0,  0.4999999999997075*0,  -0.0036135211794653234*20
   };
   for (int i = 0; i < 16; i++)
     ESTIMATOR.K_lqi[i] = tuned_k[i];
@@ -188,15 +188,22 @@ void setup() {
 #endif
 
   while (!Serial.available() && digitalRead(BUTTON_PIN) == HIGH);
+  while(Serial.available()) Serial.read();
 
   last_debounce_time = millis();
   running = true;
 }
 
 void loop() {
-  check_button();
-
   if (!running) return;
+  
+  check_button();
+  if(Serial.available()) { 
+    
+    mc1.setAllSpeeds(0, 0, 0);
+    mc2.setAllSpeeds(0, 0, 0);
+    running = false;  
+    return; }
 
   unsigned long now = micros();
   if (now - last_time >= (DT * 1000000.0)) {
@@ -280,6 +287,22 @@ void loop() {
     if (elapsed > (unsigned long)(DT * 1000000.0)) {
       Serial.print("OVERRUN ");
       Serial.println(elapsed);
+    }
+
+    print_counter++;
+    if (print_counter >= 25) {
+      Serial.print("STATE ");
+      for (int i = 0; i < 6; i++) {
+        Serial.print(ESTIMATOR.x_est[i], 4);
+        Serial.print(F(" "));
+      }
+      Serial.print("U ");
+      Serial.print(u_applied[0], 2);
+      Serial.print(F(" "));
+      Serial.print(u_applied[1], 2);
+      Serial.print(F(" "));
+      Serial.println(pendulumEnc.getEncoderValue());
+      print_counter = 0;
     }
   }
 }

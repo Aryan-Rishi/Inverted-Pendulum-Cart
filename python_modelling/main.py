@@ -192,7 +192,7 @@ if __name__ == "__main__":
     # controller.K = calc_lqr(*system.get_linearised_matrices_single_input(), Q=lqr_Q) # type: ignore
     controller.K = np.array([[-5.1091632295717435,-83.43485038850116,-243.85401921965985,-61.60612911720564,0.018181170116937387,0.01810424749516778],
                              [-5.109163229567495,-83.43503033895973,-243.85407056745274,-61.606255082525195,0.01810424749516778,0.018181170116924078]])
-    print("Updated controller K-matrix to ", controller.K) # type: ignore
+    print("Updated LQR controller K-matrix to ", controller.K) # type: ignore
   elif args.controller == 'LQI':
     from system_controller.lqi_controller import calc_lqi
     # physical states: [x, x_dot, theta, theta_dot, i1..in, ∫x, ∫theta]
@@ -201,10 +201,14 @@ if __name__ == "__main__":
     lqi_Q = np.diag([10.0, 10, 80.0, 40.0, 0.001, 0.001, 0.5, 0.05])
     controller.K = calc_lqi(*system.get_linearised_matrices_single_input(), Q=lqi_Q) # type: ignore
     print("Updated LQI controller K-matrix to ", controller.K) # type: ignore
+  elif args.controller == 'pole_placement':
+    from system_controller.pole_placement_controller import calc_pole_placement
+    controller.K = calc_pole_placement(*system.get_linearised_matrices_single_input()) # type: ignore
 
-  fig, ax = plt.subplots(1,1, figsize=(8 + 4*abs(mission.target_position),6))
+  fig, ax = plt.subplots(1,1, figsize=(16 + 8*abs(mission.target_position),8))
   ax.set_aspect("equal")
   ax.set_xlim(-1.5,mission.target_position + 1.5); ax.set_ylim(-0.09,1)
+  ax.set_title(f"{Controller.__name__}")
 
   render = system.render() # Initialise render object
   disturbance_model = PendulumDisturbanceModel(config.input_disturbance_torque, config.input_disturbance_force, 

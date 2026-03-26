@@ -1,6 +1,6 @@
 from typing import Literal
 
-sim_time = 20
+sim_time = 10
 real_time : bool = False
 
 voltage_limit : float = 12 # Volts

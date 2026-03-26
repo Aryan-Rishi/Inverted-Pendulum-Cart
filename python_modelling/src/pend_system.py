@@ -159,7 +159,6 @@ class CartPendulumSystem:
             V_val = V
           di_dt = -self.m_R[i] / self.m_L[i] * x[4+i] - (self.m_Ke[i]*self.m_G) / (self.m_L[i] * self.r) * x[1] + 1/self.m_L[i] * V_val # type: ignore
         current_states_list.append(di_dt)
-      print(current_states_list)
 
       if is_sympy:
         return sp.Matrix(main_state_list + current_states_list)
