@@ -18,6 +18,12 @@ Instructions for running the individal elements are in the `dynamic_visualiser/`
 > Note when testing the PID that it currently only responds to the angle element of state - a second coupled or encompassing PID would be needed to control position, which we do not have an implementation for.
 
 
+## Controller Performance
+
+This version of the project uses coulomb friction and a voltage deadband to try and mimic the real hardware for improved tuning. This can all be configured from  `python_modelling/config.py` which drives both the `python_modelling/main.py` simulation, and the `dynamic_visualiser/main_interactive.py` GUI visualiser.
+
+The relevant parameters are `motor_deadband_voltage` and `cart_coulomb_friction`. Zeroing both of these terms will provide optimum controller performance, as most of them cannot naturally account for these effects, requiring manual tuning. 
+
 ## Examples
 
 These were rendered from `python_modelling/main.py`
@@ -39,11 +45,6 @@ The mathematical estimators (Extended Kalman Filter) and the Linear Quadratic Re
 
 ### Hardware Workflow (3 Steps)
 Because the motor physics and the cart kinematics are inherently different problems, the hardware deployment is split into three completely isolated steps:
-1. **Characterise (`arduino/MotorKalmanEstimation/`)**: Flash this script first while the cart is stationary. It uses an EKF to print the fundamental electrical traits ($R, L, K_e, K_t$) of your exact motor to the Serial Monitor.
-2. **Generate (`python_modelling/generate_pendulum_ekf_lqr.py`)**: Put those printed traits into this script and run it. It generates the bespoke C++ mathematical arrays for your exact physical cart.
-3. **Balance (`arduino/inverted_pendulum_control/`)**: Flash this sketch. It imports the arrays you just generated and runs the live balancing loop.
-
-### USB Serial Tuning
-The `inverted_pendulum_control` system is additionally designed for native wired tuning over USB. The LQR $K$ matrix and desired target positions can be transmitted instantly using a Python script (`arduino_tuner.py`), circumventing the need to re-compile or re-flash the Arduino code between iterations. (A UDP Wi-Fi variant is also preserved in `inverted_pendulum_control_wifi`).
-
-For full instructions, see the [Hardware Tuning Guide](arduino/inverted_pendulum_control/TUNING_GUIDE.md). You can also automatically tune the physical cart using Gemini AI—see [GCL Hardware Tuning](../gcl_tool/GCL_HARDWARE_TUNING.md).
+1. **Characterise** (`arduino/MotorKalmanEstimation/`)**: Use these scripts first, according to their respective READMEs. These assess the fundamental electrical traits ($R, L, K_e, K_t$) of the motors.
+2. **Generate (`python_modelling/generate_pendulum_ekf_lqr.py`)**: Put those printed traits into the script and generate the C++ mathematical functions.
+3. **Balance (`arduino/inverted_pendulum_control/`)**: The final controller. Gains will likely still require tuning, but this should help speed that up
