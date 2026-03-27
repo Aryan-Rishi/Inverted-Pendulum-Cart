@@ -1,4 +1,5 @@
 .vscode/
+.clangd
 
 __pycache__/
 
@@ -7,5 +8,4 @@ __pycache__/
 
 jacobian.c
 
-inverted_pendulum_control/.cache/
-inverted_pendulum_control/build/
+data logs.zip
