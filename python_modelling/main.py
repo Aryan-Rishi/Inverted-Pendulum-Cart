@@ -75,10 +75,11 @@ def step_sys_and_render(system : CartPendulumSystem, controller, estimator : Obs
         control_signal = 0.0
       
     controller_update_times.append(time.time_ns() - start_time) # Controller timing
-    if estimator is not None and hasattr(control_signal, "__iter__"):
-      estimator.predict(np.array([*control_signal,0])) # type: ignore
-    else:
-      estimator.predict(np.array([control_signal,0])) # type: ignore
+    if estimator is not None:
+      if hasattr(control_signal, "__iter__"):
+        estimator.predict(np.array([*control_signal,0])) # type: ignore
+      else:
+        estimator.predict(np.array([control_signal,0])) # type: ignore
 
     # Disturbance impulse at pole
     if disturbance_model:

@@ -10,61 +10,97 @@ import scipy.linalg
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..','python_modelling')))
-from python_modelling.main import step_sys_and_render, time_history, state_history, true_state_history, sensor_state_history
+from python_modelling.main import step_sys_and_render, time_history, state_history, true_state_history, sensor_state_history, control_history, controller_update_times
 from python_modelling.src.pend_system import CartPendulumSystem
 from python_modelling.src.mock_sensor import MockSensor
 from python_modelling.src.disturbance_model import PendulumDisturbanceModel
 
-from system_controller.lqr_controller import LQRController
+import python_modelling.config as config
+
+from system_controller.lqr_controller import LQRController, calc_lqr
+from system_controller.lqi_controller import LQIController, calc_lqi
 from system_controller.pid_controller import PIDController
-from system_controller.mpc_controller import MPCController
+# from system_controller.mpc_controller import MPCController  # Not configured for motorised setup
 from system_controller.pole_placement_controller import PolePlacementController
 from system_controller.state_estimator import ExtendedKalmanObserver as Observer
-
-sim_timestep = 0.002
-render_timestep = 0.04
 
 if __name__ == "__main__":
   # ----------------------------------
   # Configuration options which should be in the UI
   # ----------------------------------
-  CONTROLLER__ID_T = Literal['LQR','PID','MPC','pole_placement']
-  CONTROLLER_T = LQRController | PIDController | MPCController | PolePlacementController
+  CONTROLLER__ID_T = Literal['LQR','LQI','PID','pole_placement']
+  CONTROLLER_T = LQRController | LQIController | PIDController | PolePlacementController
   controllers : dict[CONTROLLER__ID_T,CONTROLLER_T] = {
     'LQR': LQRController(),
+    'LQI': LQIController(integrate_below_deadband_only=config.lqi_integrate_below_deadband_only,
+                          deadband_voltage=config.motor_deadband_voltage,
+                          angle_gate_rad=config.lqi_angle_gate_rad,
+                          integral_limit=config.lqi_integral_limit),
     'PID': PIDController(),
-    'MPC': MPCController(),
     'pole_placement': PolePlacementController()
   }
-  current_controller : CONTROLLER__ID_T = 'LQR'
+  current_controller : CONTROLLER__ID_T = 'LQI'
 
   SENSOR_T = Literal['active','inactive']
   angle_sensors : dict[SENSOR_T,MockSensor] = {
-    'active': MockSensor(noise = False, magnitude=0.001, resolution = 2*np.pi/2000), # Mimic stepped encoder readings
+    'active': MockSensor(noise = False, magnitude=0.001, resolution = 2.0*np.pi/(1000*4)),
     'inactive': MockSensor(noise = False, resolution=0) # No resolution constraint
+  }
+  position_sensors : dict[SENSOR_T,MockSensor] = {
+    'active': MockSensor(noise=False, magnitude=0.02, resolution = 5.3899874e-4),
+    'inactive': MockSensor(noise = False, resolution=0)
   }
   current_angle_sensor : SENSOR_T = 'inactive'
 
   cart_target_position : float = 0
 
-  # Kalman Filter
-  Q = np.array([[9.48764727e-06, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
-                [0.00000000e+00, 3.67835076e-10, 0.00000000e+00, 0.00000000e+00],
-                [0.00000000e+00, 0.00000000e+00, 6.76380213e-08, 0.00000000e+00],
-                [0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 5.95601388e-06]])
-  R = np.array([[1.00000000e+00, 0.00000000e+00],
-                [0.00000000e+00, 3.28986813e-06]])
   observer_active : bool = False
 
-  input_disturbance_torque = 3.0
-  input_disturbance_force = 10.0
+  input_disturbance_torque = config.input_disturbance_torque
+  input_disturbance_force = config.input_disturbance_force
 
   # ----------------------------------
   # Initialize system
   # ----------------------------------
-  system = CartPendulumSystem(ts = sim_timestep, pend_damp=0.01, angle_sensor = angle_sensors[current_angle_sensor])
-  system.init([0,0,0,0])
-  estimator = Observer(system, sim_timestep, Q, R)
+  system = CartPendulumSystem(ts = config.sim_timestep, pend_damp=0.01, pend_len=0.6,
+                              cart_mass=1.497 - 0.055, cart_coulomb_friction=config.cart_coulomb_friction, cart_damping=1.5,
+                              position_sensor = position_sensors['active'],
+                              angle_sensor = angle_sensors[current_angle_sensor],
+                              motor_current_limit=config.current_limit,
+                              motor_k_emf=[0.497, 0.497],
+                              motor_k_torque=[0.258, 0.258],
+                              motor_inductance=[5e-3, 5e-3],
+                              motor_resistance=[6.5, 6.5],
+                              wheel_radius=0.05
+                              )
+  system.init([0,0,0,0] + [0]*system.motor_count)
+  system.calculate_jacobian(config.sim_timestep, generate_c=False)
+
+  # Kalman Filter
+  Q = np.array([[9.48764727e-00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00] + [0.00000000e+00] * system.motor_count,
+                [0.00000000e+00, 3.67835076e-04, 0.00000000e+00, 0.00000000e+00] + [0.00000000e+00] * system.motor_count,
+                [0.00000000e+00, 0.00000000e+00, 6.76380213e-02, 0.00000000e+00] + [0.00000000e+00] * system.motor_count,
+                [0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 5.95601388e-00] + [0.00000000e+00] * system.motor_count] +
+               [[0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00] + [1 if i == j else 0 for j in range(system.motor_count)] for i in range(system.motor_count)])
+  # Quantization variance * 10 to account for real-world noise (vibration, EMI, encoder bounce)
+  R = np.array([[(5.3899874e-4)**2 / 12 * 10,              0.0],
+                [0.0,              (2.0*np.pi/(1000*4))**2 / 12 * 10]])
+  estimator = Observer(system, config.sim_timestep, Q, R)
+
+  # Initialize controller K-matrices from system linearisation
+  A_lin, B_lin = system.get_linearised_matrices_single_input()
+
+  lqr_Q = np.diag([100.0, 0.5, 1.0, 1.0, 0.001, 0.001])
+  controllers['LQR'].K = np.array([[-5.1091632295717435,-83.43485038850116,-243.85401921965985,-61.60612911720564,0.018181170116937387,0.01810424749516778],
+                                    [-5.109163229567495,-83.43503033895973,-243.85407056745274,-61.606255082525195,0.01810424749516778,0.018181170116924078]])
+  print("Updated LQR controller K-matrix to ", controllers['LQR'].K)
+
+  lqi_Q = np.diag([10.0, 10, 80.0, 40.0, 0.001, 0.001, 0.5, 0.05])
+  controllers['LQI'].K = calc_lqi(A_lin, B_lin, Q=lqi_Q)
+  print("Updated LQI controller K-matrix to ", controllers['LQI'].K)
+
+  from system_controller.pole_placement_controller import calc_pole_placement
+  controllers['pole_placement'].K = calc_pole_placement(A_lin, B_lin)
 
   # ----------------------------------
   # Create figure with layout for animation and controls
@@ -105,13 +141,13 @@ if __name__ == "__main__":
   ax_torque = plt.axes([0.15, slider_y - slider_spacing, 0.3, 0.02])
   ax_force = plt.axes([0.15, slider_y - 2*slider_spacing, 0.3, 0.02])
 
-  # Controller parameter sliders - fixed set of 7 (max needed for MPC)
+  # Controller parameter sliders - fixed set of 8 (max needed for LQI)
   ctrl_slider_y = 0.28
   ctrl_slider_x = 0.60
   ctrl_slider_width = 0.35
 
   ctrl_slider_axes = []
-  for i in range(7):
+  for i in range(8):
     ax = plt.axes([ctrl_slider_x, ctrl_slider_y - i*slider_spacing, ctrl_slider_width, 0.02])
     ctrl_slider_axes.append(ax)
 
@@ -124,7 +160,7 @@ if __name__ == "__main__":
   # ----------------------------------
 
   # Controller selection
-  radio_controller = RadioButtons(ax_controller, ('LQR', 'PID', 'MPC', 'Pole Placement'), active=0)
+  radio_controller = RadioButtons(ax_controller, ('LQR', 'LQI', 'PID', 'Pole Placement'), active=1)
 
   # Sensor selection
   radio_sensor = RadioButtons(ax_sensor, ('Inactive', 'Active'), active=0)
@@ -137,29 +173,36 @@ if __name__ == "__main__":
   btn_reset_ctrl = Button(ax_reset_ctrl, 'Reset Controller')
 
   # System parameter sliders
-  slider_target = Slider(ax_target, 'Target Position', -1.0, 1.0, valinit=cart_target_position, valstep=0.1)
+  slider_target = Slider(ax_target, 'Target Position', -1.0, 3.0, valinit=cart_target_position, valstep=0.1)
   slider_torque = Slider(ax_torque, 'Disturbance Torque', 0.0, 10.0, valinit=input_disturbance_torque, valstep=0.5)
   slider_force = Slider(ax_force, 'Disturbance Force', 0.0, 20.0, valinit=input_disturbance_force, valstep=0.5)
 
   # Create controller parameter sliders (will be configured on first call to configure_sliders_for_controller)
-  ctrl_sliders = [None] * 7
+  ctrl_sliders = [None] * 8
 
   # ----------------------------------
   # Controller reinitialization functions
   # ----------------------------------
   def reinit_lqr():
     ctrl = controllers['LQR']
-    ctrl.Q = np.diag([ctrl_sliders[0].val, ctrl_sliders[1].val, ctrl_sliders[2].val, ctrl_sliders[3].val])
-    ctrl.R = np.array([[ctrl_sliders[4].val]])
-    # Recalculate K gain
-    A = np.array([[0, 1, 0, 0], [0, 0, -0.4905, 0], [0, 0, 0, 1], [0, 0, 14.715, 0]])
-    B = np.array([[0], [1], [0], [-1.4286]])
+    lqr_q = np.diag([ctrl_sliders[0].val, ctrl_sliders[1].val, ctrl_sliders[2].val, ctrl_sliders[3].val, 0.001, 0.001])
+    lqr_r = np.array([[ctrl_sliders[4].val]])
     try:
-      ctrl.K = scipy.linalg.solve_continuous_are(A, B, ctrl.Q, ctrl.R)
-      ctrl.K = np.linalg.inv(ctrl.R) @ B.T @ ctrl.K
+      ctrl.K = calc_lqr(A_lin, B_lin, Q=lqr_q, R=lqr_r)
       print(f"LQR K updated: {ctrl.K}")
     except Exception as e:
       print(f"Failed to compute LQR gain: {e}")
+
+  def reinit_lqi():
+    ctrl = controllers['LQI']
+    lqi_q = np.diag([ctrl_sliders[0].val, ctrl_sliders[1].val, ctrl_sliders[2].val, ctrl_sliders[3].val,
+                     0.001, 0.001, ctrl_sliders[4].val, ctrl_sliders[5].val])
+    try:
+      ctrl.K = calc_lqi(A_lin, B_lin, Q=lqi_q)
+      ctrl._integral[:] = 0.0
+      print(f"LQI K updated: {ctrl.K}")
+    except Exception as e:
+      print(f"Failed to compute LQI gain: {e}")
 
   def reinit_pid():
     ctrl = controllers['PID']
@@ -170,28 +213,13 @@ if __name__ == "__main__":
     ctrl.previous_error = 0.0
     print(f"PID updated: Kp={ctrl.kp}, Ki={ctrl.ki}, Kd={ctrl.kd}")
 
-  def reinit_mpc():
-    ctrl = controllers['MPC']
-    ctrl.horizon = int(ctrl_sliders[0].val)
-    ctrl.max_force = ctrl_sliders[1].val
-    ctrl.Q = np.diag([ctrl_sliders[2].val, ctrl_sliders[3].val, ctrl_sliders[4].val, ctrl_sliders[5].val])
-    ctrl.R = np.eye(1) * ctrl_sliders[6].val
-    try:
-      ctrl.P = scipy.linalg.solve_continuous_are(ctrl.A, ctrl.B, ctrl.Q, ctrl.R)
-      ctrl.u_guess = np.zeros(ctrl.horizon)
-      print(f"MPC updated: horizon={ctrl.horizon}, max_force={ctrl.max_force}")
-    except Exception as e:
-      print(f"Failed to update MPC: {e}")
-
   def reinit_pole_placement():
     ctrl = controllers['pole_placement']
     ctrl.poles = [ctrl_sliders[0].val, ctrl_sliders[1].val, ctrl_sliders[2].val, ctrl_sliders[3].val]
-    # Recalculate K gain
-    A = np.array([[0, 1, 0, 0], [0, 0, -0.4905, 0], [0, 0, 0, 1], [0, 0, 14.715, 0]])
-    B = np.array([[0], [1], [0], [-1.4286]])
     try:
       import scipy.signal
-      ctrl.K = scipy.signal.place_poles(A, B, ctrl.poles).gain_matrix
+      pp = scipy.signal.place_poles(A_lin, B_lin, ctrl.poles)
+      ctrl.K = pp.gain_matrix
       print(f"Pole Placement K updated: {ctrl.K}, poles={ctrl.poles}")
     except Exception as e:
       print(f"Failed to compute pole placement gain: {e}")
@@ -201,13 +229,25 @@ if __name__ == "__main__":
     'LQR': {
       'count': 5,
       'params': [
-        ('LQR Q[pos]', 0.1, 10.0, 1.0, 0.1),
-        ('LQR Q[vel]', 0.1, 10.0, 1.0, 0.1),
+        ('LQR Q[pos]', 0.1, 200.0, 100.0, 1.0),
+        ('LQR Q[vel]', 0.1, 10.0, 0.5, 0.1),
         ('LQR Q[ang]', 0.1, 50.0, 1.0, 0.1),
         ('LQR Q[ang_vel]', 0.1, 10.0, 1.0, 0.1),
         ('LQR R', 0.01, 5.0, 1.0, 0.01),
       ],
       'reinit': reinit_lqr
+    },
+    'LQI': {
+      'count': 6,
+      'params': [
+        ('LQI Q[pos]', 0.1, 50.0, 10.0, 0.5),
+        ('LQI Q[vel]', 0.1, 50.0, 10.0, 0.5),
+        ('LQI Q[ang]', 1.0, 200.0, 80.0, 1.0),
+        ('LQI Q[ang_vel]', 0.1, 100.0, 40.0, 1.0),
+        ('LQI Q[int_x]', 0.01, 5.0, 0.5, 0.01),
+        ('LQI Q[int_th]', 0.01, 5.0, 0.05, 0.01),
+      ],
+      'reinit': reinit_lqi
     },
     'PID': {
       'count': 3,
@@ -217,19 +257,6 @@ if __name__ == "__main__":
         ('PID Kd', -20.0, 0.0, -5.4832, 0.1),
       ],
       'reinit': reinit_pid
-    },
-    'MPC': {
-      'count': 7,
-      'params': [
-        ('MPC Horizon', 5, 50, 20, 1),
-        ('MPC Max Force', 5.0, 50.0, 10.0, 1.0),
-        ('MPC Q[pos]', 0.1, 10.0, 1.0, 0.1),
-        ('MPC Q[vel]', 0.01, 1.0, 0.1, 0.01),
-        ('MPC Q[ang]', 1.0, 50.0, 10.0, 0.5),
-        ('MPC Q[ang_vel]', 0.01, 1.0, 0.1, 0.01),
-        ('MPC R', 0.01, 1.0, 0.1, 0.01),
-      ],
-      'reinit': reinit_mpc
     },
     'pole_placement': {
       'count': 4,
@@ -245,9 +272,9 @@ if __name__ == "__main__":
 
   def configure_sliders_for_controller(controller_key):
     """Reconfigure sliders for the selected controller"""
-    config = controller_configs[controller_key]
-    count = config['count']
-    params = config['params']
+    ctrl_config = controller_configs[controller_key]
+    count = ctrl_config['count']
+    params = ctrl_config['params']
 
     # Recreate active sliders with new parameters
     for i in range(count):
@@ -298,16 +325,16 @@ if __name__ == "__main__":
     """Handle mouse release to update controllers after slider drag ends"""
     global controller_update_pending
     if controller_update_pending:
-      config = controller_configs[controller_update_pending]
-      config['reinit']()
+      ctrl_config = controller_configs[controller_update_pending]
+      ctrl_config['reinit']()
       controller_update_pending = None
 
   def on_controller_changed(label):
     global current_controller
     controller_map = {
       'LQR': 'LQR',
+      'LQI': 'LQI',
       'PID': 'PID',
-      'MPC': 'MPC',
       'Pole Placement': 'pole_placement'
     }
     current_controller = controller_map[label]
@@ -350,21 +377,29 @@ if __name__ == "__main__":
     disturbance_model.disturbance_force = val
 
   def on_reset_clicked(event):
+    import python_modelling.main as pm
     global last_angle_sensor, last_observer_active
-    system.init([0, 0, 0, 0])
+    system.init([0, 0, 0, 0] + [0]*system.motor_count)
     estimator.reset()
     time_history.clear()
     state_history.clear()
     true_state_history.clear()
     sensor_state_history.clear()
+    control_history.clear()
+    pm.current_sim_time = 0.0
+    if hasattr(controllers[current_controller], 'reset'):
+      controllers[current_controller].reset()
+    # PID has no reset method — clear its state directly
+    controllers['PID'].integral_error = 0.0
+    controllers['PID'].previous_error = 0.0
     last_angle_sensor = current_angle_sensor
     last_observer_active = observer_active
     print("System reset")
 
   def on_reset_controller_clicked(event):
     # Reinitialize the current controller with current slider values
-    config = controller_configs[current_controller]
-    config['reinit']()
+    ctrl_config = controller_configs[current_controller]
+    ctrl_config['reinit']()
     print("Controller reset with current parameters")
 
   # Connect callbacks
@@ -380,8 +415,8 @@ if __name__ == "__main__":
   # Connect mouse release event for deferred slider updates
   fig.canvas.mpl_connect('button_release_event', on_mouse_release)
 
-  # Configure sliders for initial controller (LQR)
-  configure_sliders_for_controller('LQR')
+  # Configure sliders for initial controller (LQI)
+  configure_sliders_for_controller('LQI')
 
   # ----------------------------------
   # Render update
@@ -402,10 +437,10 @@ if __name__ == "__main__":
       disturbance_model,
       cart_target_position)
 
-  frames = int(10/render_timestep)
+  frames = int(config.sim_time/config.render_timestep)
   animation = anim.FuncAnimation(
     fig, lambda x : update_sys(),
-    interval = render_timestep*1000, frames=frames, repeat=True, blit=True)
+    interval = config.render_timestep*1000, frames=frames, repeat=True, blit=True)
 
   plt.show()
 
